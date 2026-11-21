@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <!-- Menu item IDs match nav_graph destination IDs for NavigationUI automatic routing -->
+    <item
+        android:id="@+id/settingsFragment"
+        android:title="@string/menu_settings"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/aboutFragment"
+        android:title="@string/menu_about"
+        app:showAsAction="never" />
+
+</menu>

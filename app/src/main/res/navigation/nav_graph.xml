@@ -8,7 +8,22 @@
     <fragment
         android:id="@+id/taskListFragment"
         android:name="com.example.doyouremember.ui.TaskListFragment"
-        android:label="Tasks"
-        tools:layout="@layout/fragment_task_list" />
+        android:label="@string/title_task_list"
+        tools:layout="@layout/fragment_task_list">
+        <action
+            android:id="@+id/action_taskListFragment_to_taskEditFragment"
+            app:destination="@id/taskEditFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/taskEditFragment"
+        android:name="com.example.doyouremember.ui.TaskEditFragment"
+        android:label="@string/title_task_edit"
+        tools:layout="@layout/fragment_task_edit">
+        <argument
+            android:name="taskId"
+            android:defaultValue="-1L"
+            app:argType="long" />
+    </fragment>
 
 </navigation>

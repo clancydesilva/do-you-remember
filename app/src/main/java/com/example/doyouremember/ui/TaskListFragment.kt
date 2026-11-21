@@ -1,16 +1,22 @@
 package com.example.doyouremember.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.doyouremember.databinding.FragmentTaskListBinding
+import com.example.doyouremember.notifications.ReminderNotificationHelper
 
 // Primary screen displaying the fast-add bar and the RecyclerView checklist
 class TaskListFragment : Fragment() {
@@ -20,6 +26,12 @@ class TaskListFragment : Fragment() {
     private val binding get() = _binding!!
 
     private val viewModel: TaskViewModel by activityViewModels()
+
+    // Launcher requesting POST_NOTIFICATIONS runtime permission on Android 13+
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
+            // App continues working normally as a checklist even if notifications are declined
+        }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -32,6 +44,10 @@ class TaskListFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+
+        // Ensure notification channel exists and prompt for notification permission on Android 13+
+        ReminderNotificationHelper.ensureChannel(requireContext())
+        requestNotificationPermissionIfNeeded()
 
         // Initialize RecyclerView with ListAdapter and vertical LinearLayoutManager
         val adapter = TaskAdapter(
@@ -85,6 +101,18 @@ class TaskListFragment : Fragment() {
         if (text.isNotBlank()) {
             viewModel.addQuickTask(text)
             binding.quickAddEditText.text?.clear()
+        }
+    }
+
+    // Requests POST_NOTIFICATIONS permission once on Android 13 (API 33) and newer
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                requireContext(),
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 

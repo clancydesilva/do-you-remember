@@ -9,13 +9,18 @@ import com.example.doyouremember.data.Recurrence
 import com.example.doyouremember.data.Task
 import com.example.doyouremember.data.TaskDao
 import com.example.doyouremember.data.TaskDatabase
+import com.example.doyouremember.data.TaskRecurrenceHelper
 import com.example.doyouremember.data.TimeRange
+import com.example.doyouremember.data.TimeRangePreferences
+import com.example.doyouremember.notifications.ReminderWorker
 import kotlinx.coroutines.launch
 
-// ViewModel managing UI task state and coordinating asynchronous Room database operations
+// ViewModel managing UI task state, Room persistence, recurring resets, and WorkManager reminders
 class TaskViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val taskDao: TaskDao = TaskDatabase.getInstance(application).taskDao()
+    private val appContext = application.applicationContext
+    private val taskDao: TaskDao = TaskDatabase.getInstance(appContext).taskDao()
+    private val timeRangePreferences = TimeRangePreferences(appContext)
 
     // Observable list of tasks automatically updated by Room when table data changes
     val tasks: LiveData<List<Task>> = taskDao.getAllTasks()
@@ -35,7 +40,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // Inserts a new task or updates an existing task with optional scheduling fields
+    // Inserts a new task or updates an existing task and schedules or cancels its notification
     fun saveTask(
         existingId: Long,
         rawTitle: String,
@@ -56,6 +61,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                         recurrenceName = recurrence.name
                     )
                     taskDao.update(updated)
+                    syncReminderForTask(updated)
                 }
             } else {
                 val newTask = Task(
@@ -64,25 +70,46 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                     timeRangeName = timeRange.name,
                     recurrenceName = recurrence.name
                 )
-                taskDao.insert(newTask)
+                val insertedId = taskDao.insert(newTask)
+                syncReminderForTask(newTask.copy(id = insertedId))
             }
         }
     }
 
-    // Toggles completion state for a task
+    // Toggles completion state, automatically resetting and advancing daily or weekly recurring tasks
     fun toggleTaskDone(task: Task) {
         viewModelScope.launch {
-            taskDao.update(task.copy(isDone = !task.isDone))
+            val updated = TaskRecurrenceHelper.applyCompletionToggle(task)
+            taskDao.update(updated)
+            syncReminderForTask(updated)
         }
     }
 
-    // Permanently removes a task from Room storage
+    // Permanently removes a task from Room storage and cancels any pending reminder
     fun deleteTask(task: Task) {
         viewModelScope.launch {
+            ReminderWorker.cancel(appContext, task.id)
             taskDao.delete(task)
         }
     }
 
     // Loads a single task by ID for populating the edit screen
     suspend fun getTaskById(taskId: Long): Task? = taskDao.getTaskById(taskId)
+
+    // Schedules a background notification if the task is active and has a future trigger time
+    private fun syncReminderForTask(task: Task) {
+        if (task.id <= 0L || task.isDone) {
+            ReminderWorker.cancel(appContext, task.id)
+            return
+        }
+        val triggerAtMillis = timeRangePreferences.computeTriggerAtMillis(
+            dueAtMillis = task.dueAtMillis,
+            timeRange = task.timeRange
+        )
+        if (triggerAtMillis != null) {
+            ReminderWorker.schedule(appContext, task.id, task.title, triggerAtMillis)
+        } else {
+            ReminderWorker.cancel(appContext, task.id)
+        }
+    }
 }

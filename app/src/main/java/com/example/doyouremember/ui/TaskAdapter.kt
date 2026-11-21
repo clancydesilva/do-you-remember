@@ -1,0 +1,94 @@
+package com.example.doyouremember.ui
+
+import android.graphics.Paint
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
+import com.example.doyouremember.data.Recurrence
+import com.example.doyouremember.data.Task
+import com.example.doyouremember.data.TimeRange
+import com.example.doyouremember.databinding.ItemTaskBinding
+import java.text.DateFormat
+import java.util.Date
+
+// RecyclerView ListAdapter using DiffUtil to efficiently bind and update task rows
+class TaskAdapter(
+    private val onToggleDone: (Task) -> Unit,
+    private val onItemClick: (Task) -> Unit,
+    private val onDeleteClick: (Task) -> Unit
+) : ListAdapter<Task, TaskAdapter.TaskViewHolder>(TaskDiffCallback) {
+
+    class TaskViewHolder(private val binding: ItemTaskBinding) :
+        RecyclerView.ViewHolder(binding.root) {
+
+        // Binds a Task entity to the row views and wires interaction listeners
+        fun bind(
+            task: Task,
+            onToggleDone: (Task) -> Unit,
+            onItemClick: (Task) -> Unit,
+            onDeleteClick: (Task) -> Unit
+        ) {
+            binding.taskTitle.text = task.title
+            // Apply strike-through text flag when a task is completed
+            binding.taskTitle.paintFlags = if (task.isDone) {
+                binding.taskTitle.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+            } else {
+                binding.taskTitle.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
+            }
+
+            // Format optional scheduling details (due date/time, time block, recurrence)
+            val summary = formatScheduleSummary(task)
+            if (summary.isNotEmpty()) {
+                binding.taskScheduleSummary.text = summary
+                binding.taskScheduleSummary.visibility = View.VISIBLE
+            } else {
+                binding.taskScheduleSummary.visibility = View.GONE
+            }
+
+            // Clear listener before setting checked state to avoid recycled view callback triggers
+            binding.taskCheckBox.setOnCheckedChangeListener(null)
+            binding.taskCheckBox.isChecked = task.isDone
+            binding.taskCheckBox.setOnCheckedChangeListener { _, _ -> onToggleDone(task) }
+
+            binding.root.setOnClickListener { onItemClick(task) }
+            binding.deleteButton.setOnClickListener { onDeleteClick(task) }
+        }
+
+        // Builds a readable subtitle from optional date, time range, and recurrence fields
+        private fun formatScheduleSummary(task: Task): String {
+            val parts = mutableListOf<String>()
+            task.dueAtMillis?.let { millis ->
+                val formatter = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+                parts.add(formatter.format(Date(millis)))
+            }
+            if (task.timeRange != TimeRange.NONE) {
+                parts.add(task.timeRange.displayName)
+            }
+            if (task.recurrence != Recurrence.NONE) {
+                parts.add(task.recurrence.displayName)
+            }
+            return parts.joinToString(" | ")
+        }
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): TaskViewHolder {
+        val binding = ItemTaskBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        return TaskViewHolder(binding)
+    }
+
+    override fun onBindViewHolder(holder: TaskViewHolder, position: Int) {
+        holder.bind(getItem(position), onToggleDone, onItemClick, onDeleteClick)
+    }
+
+    // Computes minimal updates between old and new task lists off the main thread
+    private object TaskDiffCallback : DiffUtil.ItemCallback<Task>() {
+        override fun areItemsTheSame(oldItem: Task, newItem: Task): Boolean =
+            oldItem.id == newItem.id
+
+        override fun areContentsTheSame(oldItem: Task, newItem: Task): Boolean =
+            oldItem == newItem
+    }
+}

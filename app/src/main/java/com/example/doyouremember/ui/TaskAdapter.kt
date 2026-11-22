@@ -42,7 +42,7 @@ class TaskAdapter(
                 binding.taskTitle.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
             }
 
-            // Format optional scheduling details (due date/time, time block window, recurrence)
+            // Format optional scheduling details (due date/time, time block window, recurrence, persistent)
             val summary = formatScheduleSummary(task)
             if (summary.isNotEmpty()) {
                 binding.taskScheduleSummary.text = summary
@@ -60,7 +60,7 @@ class TaskAdapter(
             binding.deleteButton.setOnClickListener { onDeleteClick(task) }
         }
 
-        // Builds a readable subtitle from optional date, configured time range window, and recurrence
+        // Builds a readable subtitle from optional date, configured time range window, recurrence, and persistence
         private fun formatScheduleSummary(task: Task): String {
             val parts = mutableListOf<String>()
             task.dueAtMillis?.let { millis ->
@@ -73,6 +73,9 @@ class TaskAdapter(
             }
             if (task.recurrence != Recurrence.NONE) {
                 parts.add(task.recurrence.displayName)
+            }
+            if (task.isPersistent) {
+                parts.add("Persistent")
             }
             return parts.joinToString(" | ")
         }

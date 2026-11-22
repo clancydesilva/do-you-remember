@@ -40,6 +40,9 @@ data class Task(
     @ColumnInfo(name = "recurrence_name")
     val recurrenceName: String = Recurrence.NONE.name,
 
+    @ColumnInfo(name = "is_persistent")
+    val isPersistent: Boolean = false,
+
     @ColumnInfo(name = "created_at_millis")
     val createdAtMillis: Long = System.currentTimeMillis()
 ) {

@@ -49,7 +49,8 @@ class TaskDatabaseTest {
             Task(
                 title = "Buy groceries",
                 timeRangeName = TimeRange.MORNING.name,
-                recurrenceName = Recurrence.WEEKLY.name
+                recurrenceName = Recurrence.WEEKLY.name,
+                isPersistent = true
             )
         )
         val loaded = taskDao.getTaskById(id)
@@ -57,6 +58,7 @@ class TaskDatabaseTest {
         assertEquals("Buy groceries", loaded?.title)
         assertEquals(TimeRange.MORNING, loaded?.timeRange)
         assertEquals(Recurrence.WEEKLY, loaded?.recurrence)
+        assertTrue(loaded?.isPersistent == true)
     }
 
     @Test

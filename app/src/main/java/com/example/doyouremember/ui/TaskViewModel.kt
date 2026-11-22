@@ -12,6 +12,7 @@ import com.example.doyouremember.data.TaskDatabase
 import com.example.doyouremember.data.TaskRecurrenceHelper
 import com.example.doyouremember.data.TimeRange
 import com.example.doyouremember.data.TimeRangePreferences
+import com.example.doyouremember.notifications.ReminderNotificationHelper
 import com.example.doyouremember.notifications.ReminderWorker
 import kotlinx.coroutines.launch
 
@@ -51,7 +52,8 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         rawTitle: String,
         dueAtMillis: Long?,
         timeRange: TimeRange,
-        recurrence: Recurrence
+        recurrence: Recurrence,
+        isPersistent: Boolean = false
     ) {
         val cleanTitle = rawTitle.trim()
         if (cleanTitle.isEmpty()) return
@@ -63,7 +65,8 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                         title = cleanTitle,
                         dueAtMillis = dueAtMillis,
                         timeRangeName = timeRange.name,
-                        recurrenceName = recurrence.name
+                        recurrenceName = recurrence.name,
+                        isPersistent = isPersistent
                     )
                     taskDao.update(updated)
                     syncReminderForTask(updated)
@@ -73,7 +76,8 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                     title = cleanTitle,
                     dueAtMillis = dueAtMillis,
                     timeRangeName = timeRange.name,
-                    recurrenceName = recurrence.name
+                    recurrenceName = recurrence.name,
+                    isPersistent = isPersistent
                 )
                 val insertedId = taskDao.insert(newTask)
                 syncReminderForTask(newTask.copy(id = insertedId))
@@ -81,16 +85,18 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // Toggles completion state, automatically resetting and advancing daily or weekly recurring tasks
+    // Toggles completion state, clearing active notifications and resetting recurring chores
     fun toggleTaskDone(task: Task) {
         viewModelScope.launch {
+            // Completing a task in-app always dismisses any currently active notification
+            ReminderNotificationHelper.cancelNotification(appContext, task.id)
             val updated = TaskRecurrenceHelper.applyCompletionToggle(task)
             taskDao.update(updated)
             syncReminderForTask(updated)
         }
     }
 
-    // Permanently removes a task from Room storage and cancels any pending reminder
+    // Permanently removes a task from Room storage and cancels any pending or active reminder
     fun deleteTask(task: Task) {
         viewModelScope.launch {
             ReminderWorker.cancel(appContext, task.id)
@@ -98,9 +104,13 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // Deletes all completed tasks from the database in one action
+    // Deletes all completed tasks from the database and clears their notifications
     fun clearCompletedTasks() {
         viewModelScope.launch {
+            val completed = taskDao.getAllOnce().filter { it.isDone }
+            for (task in completed) {
+                ReminderWorker.cancel(appContext, task.id)
+            }
             taskDao.deleteCompletedTasks()
         }
     }
@@ -119,7 +129,13 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
             timeRange = task.timeRange
         )
         if (triggerAtMillis != null) {
-            ReminderWorker.schedule(appContext, task.id, task.title, triggerAtMillis)
+            ReminderWorker.schedule(
+                context = appContext,
+                taskId = task.id,
+                title = task.title,
+                triggerAtMillis = triggerAtMillis,
+                isPersistent = task.isPersistent
+            )
         } else {
             ReminderWorker.cancel(appContext, task.id)
         }

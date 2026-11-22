@@ -21,7 +21,7 @@ import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
 
-// Screen for creating or editing a task with optional date/time, time-range, and recurrence
+// Screen for creating or editing a task with optional date/time, time-range, recurrence, and persistence
 class TaskEditFragment : Fragment() {
 
     private var _binding: FragmentTaskEditBinding? = null
@@ -62,6 +62,7 @@ class TaskEditFragment : Fragment() {
                     updateDateTimeLabel()
                     selectTimeRangeRadio(task.timeRange)
                     selectRecurrenceRadio(task.recurrence)
+                    binding.persistentNotificationCheckBox.isChecked = task.isPersistent
                 }
             }
         }
@@ -152,7 +153,8 @@ class TaskEditFragment : Fragment() {
             rawTitle = title,
             dueAtMillis = selectedDueAtMillis,
             timeRange = readSelectedTimeRange(),
-            recurrence = readSelectedRecurrence()
+            recurrence = readSelectedRecurrence(),
+            isPersistent = binding.persistentNotificationCheckBox.isChecked
         )
         findNavController().navigateUp()
     }

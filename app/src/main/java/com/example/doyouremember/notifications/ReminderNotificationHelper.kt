@@ -14,12 +14,12 @@ import androidx.core.app.NotificationManagerCompat
 import com.example.doyouremember.MainActivity
 import com.example.doyouremember.R
 
-// Helper responsible for creating the notification channel and posting dismissible reminders
+// Helper responsible for creating the notification channel, posting reminders, and clearing them on completion
 object ReminderNotificationHelper {
 
     const val CHANNEL_ID = "task_reminders"
 
-    // Creates the standard notification channel on Android 8.0 (API 26) and higher
+    // Creates the notification channel on Android 8.0 (API 26) and higher
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
@@ -27,15 +27,20 @@ object ReminderNotificationHelper {
                 "Task Reminders",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Standard dismissible reminders for scheduled tasks"
+                description = "Reminders for scheduled tasks"
             }
             val manager = context.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(channel)
         }
     }
 
-    // Builds and posts a standard, dismissible notification that opens MainActivity when tapped
-    fun showReminder(context: Context, taskId: Long, title: String) {
+    // Builds and posts a task notification; persistent notifications use setOngoing(true) until completed in-app
+    fun showReminder(
+        context: Context,
+        taskId: Long,
+        title: String,
+        isPersistent: Boolean = false
+    ) {
         ensureChannel(context)
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
@@ -48,12 +53,20 @@ object ReminderNotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val subtitle = if (isPersistent) {
+            context.getString(R.string.notification_persistent_subtitle)
+        } else {
+            context.getString(R.string.app_name)
+        }
+
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
-            .setContentText(context.getString(R.string.app_name))
+            .setContentText(subtitle)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setAutoCancel(true)
+            // Persistent notifications stay active when tapped and mark themselves ongoing
+            .setOngoing(isPersistent)
+            .setAutoCancel(!isPersistent)
             .setContentIntent(pendingIntent)
             .build()
 
@@ -65,6 +78,13 @@ object ReminderNotificationHelper {
 
         if (hasPermission) {
             NotificationManagerCompat.from(context).notify(taskId.toInt(), notification)
+        }
+    }
+
+    // Explicitly removes an active notification when its task is completed or deleted in-app
+    fun cancelNotification(context: Context, taskId: Long) {
+        if (taskId > 0L) {
+            NotificationManagerCompat.from(context).cancel(taskId.toInt())
         }
     }
 }

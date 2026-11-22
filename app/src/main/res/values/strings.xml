@@ -30,6 +30,8 @@
     <string name="recurrence_none">One-time</string>
     <string name="recurrence_daily">Daily (auto-resets when completed)</string>
     <string name="recurrence_weekly">Weekly (auto-resets when completed)</string>
+    <string name="label_persistent_notification">Persistent notification (stays active until completed in-app)</string>
+    <string name="notification_persistent_subtitle">Tap to open app and complete this task</string>
     <string name="action_save_task">Save Task</string>
     <string name="action_cancel">Cancel</string>
     <string name="error_title_required">Please enter a task title</string>
@@ -44,5 +46,5 @@
     <string name="action_change_end_time">Change End</string>
     <string name="action_reset_defaults">Reset Default Times</string>
     <string name="about_heading">Do You Remember: To-Do List and Reminder App</string>
-    <string name="about_body">Do You Remember is a fast checklist first, with optional scheduling layered on top when you need it.\n\n1. Simple Tasks: Type a title in the quick-add box on the main screen and tap Add. Tick the checkbox when done.\n\n2. Timed Tasks: Tap any task (or tap Add Task with Schedule Options) to pick a specific date and time for a standard notification reminder.\n\n3. Time-Range Tasks: Assign a task to Morning, Afternoon, Evening, or Night instead of an exact minute. Customize each block in Time Block Settings.\n\n4. Recurring Tasks: Mark daily or weekly chores so they automatically reset for the next day or week when checked off.</string>
+    <string name="about_body">Do You Remember is a fast checklist first, with optional scheduling layered on top when you need it.\n\n1. Simple Tasks: Type a title in the quick-add box on the main screen and tap Add. Tick the checkbox when done.\n\n2. Timed Tasks: Tap any task (or tap Add Task with Schedule Options) to pick a specific date and time for a notification reminder.\n\n3. Time-Range Tasks: Assign a task to Morning, Afternoon, Evening, or Night instead of an exact minute. Customize each block in Time Block Settings.\n\n4. Recurring Tasks: Mark daily or weekly chores so they automatically reset for the next day or week when checked off.\n\n5. Persistent Notifications: Enable the Persistent Notification checkbox on any scheduled task so its reminder stays pinned as an ongoing notification until you complete the task in the app.</string>
 </resources>

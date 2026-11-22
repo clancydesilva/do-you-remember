@@ -8,7 +8,7 @@ An Android to-do list and reminder application written in Kotlin. **Do You Remem
 
 1. **Simple Tasks**
    - Quickly type a task title on the main screen and tap **Add** (or press Done on the keyboard) with no required date, time, or extra steps.
-   - Tick off completed items or delete tasks directly from the main checklist.
+   - Tick off completed items, delete individual tasks, or use **Clear Completed** to remove all finished tasks at once.
 2. **Timed Tasks**
    - Optionally attach a specific calendar date and clock time to any task using Android's `DatePickerDialog` and `TimePickerDialog`.
 3. **Time-Range Tasks**
@@ -17,8 +17,9 @@ An Android to-do list and reminder application written in Kotlin. **Do You Remem
 4. **Recurring Tasks**
    - Mark daily or weekly chores as **Daily** or **Weekly**.
    - When checked off, recurring tasks automatically reset to active and advance their due time to the next day or next week.
-5. **Standard Dismissible Notifications**
-   - Scheduled tasks trigger a standard, dismissible Android notification at their specified time or at the start of their assigned time-range block.
+5. **Standard and Persistent Notifications**
+   - Scheduled tasks trigger an Android notification at their specified time or at the start of their assigned time-range block.
+   - Tasks can optionally enable **Persistent notification**, configuring the reminder as an ongoing notification (`setOngoing(true)`, `setAutoCancel(false)`) that remains active when tapped and is cleared automatically when the task is completed or deleted inside the app.
 6. **About / Help Screen**
    - Explains all task types and scheduling options inside the app via the top action bar menu.
 

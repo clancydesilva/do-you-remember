@@ -6,6 +6,7 @@
     <string name="hint_quick_add_task">Type a new task...</string>
     <string name="action_add">Add</string>
     <string name="action_add_with_options">Add Task with Schedule Options</string>
+    <string name="action_clear_completed">Clear Completed</string>
     <string name="empty_task_list">No tasks yet. Type a task above to get started.</string>
     <string name="cd_toggle_task_done">Mark task completed</string>
     <string name="cd_delete_task">Delete task</string>

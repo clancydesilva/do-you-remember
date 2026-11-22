@@ -42,4 +42,8 @@ interface TaskDao {
     // Deletes a specific task row from the database
     @Delete
     suspend fun delete(task: Task)
+
+    // Removes all completed tasks in a single batch SQLite statement
+    @Query("DELETE FROM tasks WHERE is_done = 1")
+    suspend fun deleteCompletedTasks()
 }

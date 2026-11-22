@@ -31,6 +31,11 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         if (remaining == 1) "1 task remaining" else "$remaining tasks remaining"
     }
 
+    // Transformed LiveData indicating whether at least one completed task can be cleared
+    val hasCompletedTasks: LiveData<Boolean> = tasks.map { list ->
+        list.any { it.isDone }
+    }
+
     // Quickly inserts a simple text-only task with no schedule required
     fun addQuickTask(rawTitle: String) {
         val cleanTitle = rawTitle.trim()
@@ -90,6 +95,13 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             ReminderWorker.cancel(appContext, task.id)
             taskDao.delete(task)
+        }
+    }
+
+    // Deletes all completed tasks from the database in one action
+    fun clearCompletedTasks() {
+        viewModelScope.launch {
+            taskDao.deleteCompletedTasks()
         }
     }
 

@@ -5,7 +5,7 @@
     android:layout_height="match_parent"
     android:padding="16dp">
 
-    <!-- Remaining tasks count and button to open detailed scheduling screen -->
+    <!-- Remaining tasks count and button to clear completed tasks -->
     <TextView
         android:id="@+id/remainingTasksText"
         android:layout_width="0dp"
@@ -13,8 +13,20 @@
         android:textColor="@color/text_secondary"
         android:textSize="14sp"
         android:textStyle="bold"
-        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintBottom_toBottomOf="@+id/clearCompletedButton"
+        app:layout_constraintEnd_toStartOf="@+id/clearCompletedButton"
         app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <Button
+        android:id="@+id/clearCompletedButton"
+        style="@style/Widget.MaterialComponents.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:text="@string/action_clear_completed"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
     <!-- Fast-add input field: type text and confirm immediately -->
@@ -22,7 +34,7 @@
         android:id="@+id/quickAddEditText"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="4dp"
         android:layout_marginEnd="8dp"
         android:hint="@string/hint_quick_add_task"
         android:imeOptions="actionDone"
@@ -32,7 +44,7 @@
         android:textColor="@color/text_primary"
         app:layout_constraintEnd_toStartOf="@+id/quickAddButton"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/remainingTasksText" />
+        app:layout_constraintTop_toBottomOf="@+id/clearCompletedButton" />
 
     <Button
         android:id="@+id/quickAddButton"

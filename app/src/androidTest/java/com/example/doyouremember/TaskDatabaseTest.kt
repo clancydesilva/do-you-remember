@@ -74,4 +74,16 @@ class TaskDatabaseTest {
         val afterDelete = taskDao.getTaskById(id)
         assertNull(afterDelete)
     }
+
+    @Test
+    fun deleteCompletedTasksRemovesOnlyDoneRows() = runBlocking {
+        taskDao.insert(Task(title = "Active task", isDone = false))
+        taskDao.insert(Task(title = "Completed task 1", isDone = true))
+        taskDao.insert(Task(title = "Completed task 2", isDone = true))
+
+        taskDao.deleteCompletedTasks()
+        val remaining = taskDao.getAllOnce()
+        assertEquals(1, remaining.size)
+        assertEquals("Active task", remaining.first().title)
+    }
 }

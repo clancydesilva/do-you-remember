@@ -84,6 +84,11 @@ class TaskListFragment : Fragment() {
             findNavController().navigate(action)
         }
 
+        // Clear all completed tasks in a single tap
+        binding.clearCompletedButton.setOnClickListener {
+            viewModel.clearCompletedTasks()
+        }
+
         // Observe LiveData streams from the ViewModel
         viewModel.tasks.observe(viewLifecycleOwner) { tasks ->
             adapter.submitList(tasks)
@@ -92,6 +97,10 @@ class TaskListFragment : Fragment() {
 
         viewModel.remainingCountText.observe(viewLifecycleOwner) { countText ->
             binding.remainingTasksText.text = countText
+        }
+
+        viewModel.hasCompletedTasks.observe(viewLifecycleOwner) { hasCompleted ->
+            binding.clearCompletedButton.visibility = if (hasCompleted) View.VISIBLE else View.GONE
         }
     }
 

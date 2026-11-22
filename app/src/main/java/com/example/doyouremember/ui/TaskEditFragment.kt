@@ -14,6 +14,7 @@ import androidx.navigation.fragment.navArgs
 import com.example.doyouremember.R
 import com.example.doyouremember.data.Recurrence
 import com.example.doyouremember.data.TimeRange
+import com.example.doyouremember.data.TimeRangePreferences
 import com.example.doyouremember.databinding.FragmentTaskEditBinding
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -44,6 +45,9 @@ class TaskEditFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        // Populate radio button labels with the user's configured time windows
+        bindTimeRangeWindowLabels()
+
         // Restore saved timestamp across screen rotations if present
         if (savedInstanceState != null && savedInstanceState.containsKey(KEY_DUE_MILLIS)) {
             selectedDueAtMillis = savedInstanceState.getLong(KEY_DUE_MILLIS)
@@ -71,6 +75,19 @@ class TaskEditFragment : Fragment() {
 
         binding.saveTaskButton.setOnClickListener { saveAndReturn() }
         binding.cancelTaskButton.setOnClickListener { findNavController().navigateUp() }
+    }
+
+    // Displays configured start and end times next to Morning, Afternoon, Evening, and Night options
+    private fun bindTimeRangeWindowLabels() {
+        val prefs = TimeRangePreferences(requireContext())
+        binding.radioRangeMorning.text =
+            "${TimeRange.MORNING.displayName} (${prefs.formatBlockWindow(TimeRange.MORNING)})"
+        binding.radioRangeAfternoon.text =
+            "${TimeRange.AFTERNOON.displayName} (${prefs.formatBlockWindow(TimeRange.AFTERNOON)})"
+        binding.radioRangeEvening.text =
+            "${TimeRange.EVENING.displayName} (${prefs.formatBlockWindow(TimeRange.EVENING)})"
+        binding.radioRangeNight.text =
+            "${TimeRange.NIGHT.displayName} (${prefs.formatBlockWindow(TimeRange.NIGHT)})"
     }
 
     // Opens a DatePickerDialog preserving any previously chosen clock time

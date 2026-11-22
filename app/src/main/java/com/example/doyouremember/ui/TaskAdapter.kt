@@ -10,6 +10,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.doyouremember.data.Recurrence
 import com.example.doyouremember.data.Task
 import com.example.doyouremember.data.TimeRange
+import com.example.doyouremember.data.TimeRangePreferences
 import com.example.doyouremember.databinding.ItemTaskBinding
 import java.text.DateFormat
 import java.util.Date
@@ -23,6 +24,8 @@ class TaskAdapter(
 
     class TaskViewHolder(private val binding: ItemTaskBinding) :
         RecyclerView.ViewHolder(binding.root) {
+
+        private val timeRangePreferences = TimeRangePreferences(binding.root.context)
 
         // Binds a Task entity to the row views and wires interaction listeners
         fun bind(
@@ -39,7 +42,7 @@ class TaskAdapter(
                 binding.taskTitle.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
             }
 
-            // Format optional scheduling details (due date/time, time block, recurrence)
+            // Format optional scheduling details (due date/time, time block window, recurrence)
             val summary = formatScheduleSummary(task)
             if (summary.isNotEmpty()) {
                 binding.taskScheduleSummary.text = summary
@@ -57,7 +60,7 @@ class TaskAdapter(
             binding.deleteButton.setOnClickListener { onDeleteClick(task) }
         }
 
-        // Builds a readable subtitle from optional date, time range, and recurrence fields
+        // Builds a readable subtitle from optional date, configured time range window, and recurrence
         private fun formatScheduleSummary(task: Task): String {
             val parts = mutableListOf<String>()
             task.dueAtMillis?.let { millis ->
@@ -65,7 +68,8 @@ class TaskAdapter(
                 parts.add(formatter.format(Date(millis)))
             }
             if (task.timeRange != TimeRange.NONE) {
-                parts.add(task.timeRange.displayName)
+                val window = timeRangePreferences.formatBlockWindow(task.timeRange)
+                parts.add("${task.timeRange.displayName} ($window)")
             }
             if (task.recurrence != Recurrence.NONE) {
                 parts.add(task.recurrence.displayName)

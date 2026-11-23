@@ -3,9 +3,6 @@
 
     <!-- Permission required on Android 13+ (API 33+) to post task reminder notifications -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Permissions supporting the ongoing 1-second persistent notification loop service -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <application
         android:allowBackup="true"
@@ -23,15 +20,10 @@
             </intent-filter>
         </activity>
 
-        <!-- Service maintaining active persistent task notifications until completed in-app -->
-        <service
-            android:name=".notifications.PersistentReminderService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Keeps user-requested persistent task reminders visible until marked done in-app" />
-        </service>
+        <!-- Receiver that immediately restores a persistent notification if swiped away -->
+        <receiver
+            android:name=".notifications.PersistentDismissReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

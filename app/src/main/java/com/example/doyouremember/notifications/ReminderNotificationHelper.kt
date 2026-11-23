@@ -1,10 +1,10 @@
 package com.example.doyouremember.notifications
 
 import android.Manifest
-import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -15,109 +15,90 @@ import androidx.core.app.NotificationManagerCompat
 import com.example.doyouremember.MainActivity
 import com.example.doyouremember.R
 
-// Helper creating notification channels, building ongoing/silent-updating notifications, and managing active state
+// Re-posts a persistent notification immediately if the user swipes it away before completing the task
+class PersistentDismissReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val taskId = intent.getLongExtra(ReminderNotificationHelper.EXTRA_TASK_ID, -1L)
+        val title = intent.getStringExtra(ReminderNotificationHelper.EXTRA_TASK_TITLE) ?: return
+        if (taskId > 0L) {
+            ReminderNotificationHelper.showReminder(context, taskId, title, isPersistent = true)
+        }
+    }
+}
+
+// Helper creating the notification channel, posting reminders, and clearing them when completed in-app
 object ReminderNotificationHelper {
 
-    const val CHANNEL_STANDARD_ID = "task_reminders"
-    const val CHANNEL_PERSISTENT_ID = "task_reminders_persistent"
+    const val CHANNEL_ID = "task_reminders"
+    const val EXTRA_TASK_ID = "extra_task_id"
+    const val EXTRA_TASK_TITLE = "extra_task_title"
 
-    // Registers both the standard channel and the high-importance persistent channel
+    // Registers the notification channel on Android 8.0 (API 26) and higher
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val manager = context.getSystemService(NotificationManager::class.java)
-
-            val standardChannel = NotificationChannel(
-                CHANNEL_STANDARD_ID,
+            val channel = NotificationChannel(
+                CHANNEL_ID,
                 "Task Reminders",
-                NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description = "Standard dismissible reminders for scheduled tasks"
-            }
-
-            // Replicates Appace high-importance persistent channel with badge disabled
-            val persistentChannel = NotificationChannel(
-                CHANNEL_PERSISTENT_ID,
-                "Persistent Task Reminders",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Ongoing task reminders that remain active until completed in-app"
+                description = "Reminders for scheduled tasks"
                 setShowBadge(false)
             }
-
-            manager.createNotificationChannel(standardChannel)
-            manager.createNotificationChannel(persistentChannel)
+            val manager = context.getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(channel)
         }
     }
 
-    // Builds the Notification object using setOngoing(true) and setOnlyAlertOnce(true) for persistent tasks
-    fun buildNotification(
-        context: Context,
-        taskId: Long,
-        title: String,
-        isPersistent: Boolean
-    ): Notification {
-        ensureChannel(context)
-
-        val openIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            taskId.toInt(),
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val channelId = if (isPersistent) CHANNEL_PERSISTENT_ID else CHANNEL_STANDARD_ID
-        val subtitle = if (isPersistent) {
-            context.getString(R.string.notification_persistent_subtitle)
-        } else {
-            context.getString(R.string.app_name)
-        }
-        val priority = if (isPersistent) {
-            NotificationCompat.PRIORITY_HIGH
-        } else {
-            NotificationCompat.PRIORITY_DEFAULT
-        }
-
-        return NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(title)
-            .setContentText(subtitle)
-            .setPriority(priority)
-            // 1. Makes notification ongoing/persistent
-            .setOngoing(isPersistent)
-            // 2. Prevents sound/vibration on every 1-second re-assertion tick
-            .setOnlyAlertOnce(true)
-            // 3. Keeps persistent notification active when tapped
-            .setAutoCancel(!isPersistent)
-            .setContentIntent(pendingIntent)
-            .build()
-    }
-
-    // Posts a reminder notification and starts the 1-second re-assertion loop if persistent
+    // Builds and posts a notification; persistent notifications re-post on swipe until completed in-app
     fun showReminder(
         context: Context,
         taskId: Long,
         title: String,
         isPersistent: Boolean = false
     ) {
-        notifyNow(context, taskId, title, isPersistent)
-        if (isPersistent) {
-            PersistentReminderService.startTracking(context, taskId, title)
-        } else {
-            PersistentReminderService.stopTracking(context, taskId)
-        }
-    }
+        ensureChannel(context)
 
-    // Posts or updates the notification in-place using NotificationManagerCompat
-    fun notifyNow(
-        context: Context,
-        taskId: Long,
-        title: String,
-        isPersistent: Boolean
-    ) {
-        val notification = buildNotification(context, taskId, title, isPersistent)
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val contentPendingIntent = PendingIntent.getActivity(
+            context,
+            taskId.toInt(),
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val subtitle = if (isPersistent) {
+            context.getString(R.string.notification_persistent_subtitle)
+        } else {
+            context.getString(R.string.app_name)
+        }
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(subtitle)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setOngoing(isPersistent)
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(!isPersistent)
+            .setContentIntent(contentPendingIntent)
+
+        // Attach deleteIntent so swiping a persistent notification on Android 14+ immediately restores it
+        if (isPersistent) {
+            val dismissIntent = Intent(context, PersistentDismissReceiver::class.java).apply {
+                putExtra(EXTRA_TASK_ID, taskId)
+                putExtra(EXTRA_TASK_TITLE, title)
+            }
+            val deletePendingIntent = PendingIntent.getBroadcast(
+                context,
+                taskId.toInt(),
+                dismissIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.setDeleteIntent(deletePendingIntent)
+        }
+
         val hasPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ActivityCompat.checkSelfPermission(
                 context,
@@ -125,14 +106,13 @@ object ReminderNotificationHelper {
             ) == PackageManager.PERMISSION_GRANTED
 
         if (hasPermission) {
-            NotificationManagerCompat.from(context).notify(taskId.toInt(), notification)
+            NotificationManagerCompat.from(context).notify(taskId.toInt(), builder.build())
         }
     }
 
-    // Stops the 1-second loop for a task and removes its notification from the status bar
+    // Removes an active notification when the task is ticked done or deleted in-app (does not fire deleteIntent)
     fun cancelNotification(context: Context, taskId: Long) {
         if (taskId > 0L) {
-            PersistentReminderService.stopTracking(context, taskId)
             NotificationManagerCompat.from(context).cancel(taskId.toInt())
         }
     }

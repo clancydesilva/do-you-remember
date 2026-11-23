@@ -44,6 +44,7 @@
         android:inputType="textCapSentences"
         android:minHeight="48dp"
         android:textColor="@color/text_primary"
+        android:textColorHint="@color/text_secondary"
         app:layout_constraintEnd_toStartOf="@+id/quickAddButton"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/remainingTasksText" />

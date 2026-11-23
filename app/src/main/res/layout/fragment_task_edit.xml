@@ -33,6 +33,7 @@
             android:inputType="textCapSentences"
             android:minHeight="48dp"
             android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_secondary"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@+id/labelTaskTitle" />
@@ -131,35 +132,40 @@
                 android:layout_height="wrap_content"
                 android:checked="true"
                 android:minHeight="48dp"
-                android:text="@string/time_range_none" />
+                android:text="@string/time_range_none"
+                android:textColor="@color/text_primary" />
 
             <RadioButton
                 android:id="@+id/radioRangeMorning"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:minHeight="48dp"
-                android:text="@string/time_range_morning" />
+                android:text="@string/time_range_morning"
+                android:textColor="@color/text_primary" />
 
             <RadioButton
                 android:id="@+id/radioRangeAfternoon"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:minHeight="48dp"
-                android:text="@string/time_range_afternoon" />
+                android:text="@string/time_range_afternoon"
+                android:textColor="@color/text_primary" />
 
             <RadioButton
                 android:id="@+id/radioRangeEvening"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:minHeight="48dp"
-                android:text="@string/time_range_evening" />
+                android:text="@string/time_range_evening"
+                android:textColor="@color/text_primary" />
 
             <RadioButton
                 android:id="@+id/radioRangeNight"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:minHeight="48dp"
-                android:text="@string/time_range_night" />
+                android:text="@string/time_range_night"
+                android:textColor="@color/text_primary" />
         </RadioGroup>
 
         <!-- Optional Recurrence Section -->
@@ -191,21 +197,24 @@
                 android:layout_height="wrap_content"
                 android:checked="true"
                 android:minHeight="48dp"
-                android:text="@string/recurrence_none" />
+                android:text="@string/recurrence_none"
+                android:textColor="@color/text_primary" />
 
             <RadioButton
                 android:id="@+id/radioRecurrenceDaily"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:minHeight="48dp"
-                android:text="@string/recurrence_daily" />
+                android:text="@string/recurrence_daily"
+                android:textColor="@color/text_primary" />
 
             <RadioButton
                 android:id="@+id/radioRecurrenceWeekly"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:minHeight="48dp"
-                android:text="@string/recurrence_weekly" />
+                android:text="@string/recurrence_weekly"
+                android:textColor="@color/text_primary" />
         </RadioGroup>
 
         <!-- Optional Persistent Notification Section -->

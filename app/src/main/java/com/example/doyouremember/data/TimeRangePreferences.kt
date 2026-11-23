@@ -34,7 +34,7 @@ class TimeRangePreferences(context: Context) {
         prefs.edit().clear().apply()
     }
 
-    // Formats a human-readable range summary such as "07:00 - 12:00"
+    // Formats a human-readable range summary such as "07:00 - 11:00"
     fun formatBlockWindow(range: TimeRange): String {
         val start = formatMinutes(getStartMinutes(range))
         val end = formatMinutes(getEndMinutes(range))
@@ -47,28 +47,13 @@ class TimeRangePreferences(context: Context) {
         timeRange: TimeRange,
         nowMillis: Long = System.currentTimeMillis()
     ): Long? {
-        if (timeRange == TimeRange.NONE) {
-            return dueAtMillis?.takeIf { it > nowMillis }
-        }
-
-        val startMinutes = getStartMinutes(timeRange)
-        val startHour = startMinutes / 60
-        val startMinute = startMinutes % 60
-
-        val calendar = Calendar.getInstance().apply {
-            timeInMillis = dueAtMillis ?: nowMillis
-            set(Calendar.HOUR_OF_DAY, startHour)
-            set(Calendar.MINUTE, startMinute)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-
-        // If no explicit date was set and today's block start has already passed, schedule for tomorrow
-        if (dueAtMillis == null && calendar.timeInMillis <= nowMillis) {
-            calendar.add(Calendar.DAY_OF_YEAR, 1)
-        }
-
-        return calendar.timeInMillis
+        return computeTriggerForWindow(
+            dueAtMillis = dueAtMillis,
+            timeRange = timeRange,
+            startMinutes = getStartMinutes(timeRange),
+            endMinutes = getEndMinutes(timeRange),
+            nowMillis = nowMillis
+        )
     }
 
     private fun keyStart(range: TimeRange): String = "start_${range.name}"
@@ -97,6 +82,51 @@ class TimeRangePreferences(context: Context) {
             val hours = (minutesFromMidnight / 60).coerceIn(0, 23)
             val minutes = (minutesFromMidnight % 60).coerceIn(0, 59)
             return String.format(Locale.US, "%02d:%02d", hours, minutes)
+        }
+
+        // Pure helper computing trigger millis: fires immediately if nowMillis is inside the active block
+        fun computeTriggerForWindow(
+            dueAtMillis: Long?,
+            timeRange: TimeRange,
+            startMinutes: Int,
+            endMinutes: Int,
+            nowMillis: Long
+        ): Long? {
+            if (timeRange == TimeRange.NONE) {
+                return dueAtMillis
+            }
+
+            val baseMillis = dueAtMillis ?: nowMillis
+            val startCalendar = Calendar.getInstance().apply {
+                timeInMillis = baseMillis
+                set(Calendar.HOUR_OF_DAY, startMinutes / 60)
+                set(Calendar.MINUTE, startMinutes % 60)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+
+            val endCalendar = Calendar.getInstance().apply {
+                timeInMillis = baseMillis
+                set(Calendar.HOUR_OF_DAY, endMinutes / 60)
+                set(Calendar.MINUTE, endMinutes % 60)
+                set(Calendar.SECOND, 59)
+                set(Calendar.MILLISECOND, 999)
+                if (endMinutes < startMinutes) {
+                    add(Calendar.DAY_OF_YEAR, 1)
+                }
+            }
+
+            // If we are currently inside the chosen block window (e.g. 08:38 during Morning 07:00-11:00), fire now
+            if (nowMillis in startCalendar.timeInMillis..endCalendar.timeInMillis) {
+                return nowMillis
+            }
+
+            // If no explicit future date was set and today's entire block window has already ended, schedule tomorrow
+            if (dueAtMillis == null && nowMillis > endCalendar.timeInMillis) {
+                startCalendar.add(Calendar.DAY_OF_YEAR, 1)
+            }
+
+            return startCalendar.timeInMillis
         }
     }
 }

@@ -46,7 +46,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // Inserts a new task or updates an existing task and schedules or cancels its notification
+    // Inserts a new task or updates an existing task and schedules or posts its notification
     fun saveTask(
         existingId: Long,
         rawTitle: String,
@@ -118,17 +118,30 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     // Loads a single task by ID for populating the edit screen
     suspend fun getTaskById(taskId: Long): Task? = taskDao.getTaskById(taskId)
 
-    // Schedules a background notification if the task is active and has a future trigger time
+    // Posts immediately if the task's block/time is currently active, or schedules for the future
     private fun syncReminderForTask(task: Task) {
         if (task.id <= 0L || task.isDone) {
             ReminderWorker.cancel(appContext, task.id)
             return
         }
+        val nowMillis = System.currentTimeMillis()
         val triggerAtMillis = timeRangePreferences.computeTriggerAtMillis(
             dueAtMillis = task.dueAtMillis,
-            timeRange = task.timeRange
+            timeRange = task.timeRange,
+            nowMillis = nowMillis
         )
-        if (triggerAtMillis != null) {
+        if (triggerAtMillis == null) {
+            ReminderWorker.cancel(appContext, task.id)
+        } else if (triggerAtMillis <= nowMillis) {
+            // Current time is already within the chosen time block or at due time: post notification now
+            ReminderWorker.cancel(appContext, task.id)
+            ReminderNotificationHelper.showReminder(
+                context = appContext,
+                taskId = task.id,
+                title = task.title,
+                isPersistent = task.isPersistent
+            )
+        } else {
             ReminderWorker.schedule(
                 context = appContext,
                 taskId = task.id,
@@ -136,8 +149,6 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                 triggerAtMillis = triggerAtMillis,
                 isPersistent = task.isPersistent
             )
-        } else {
-            ReminderWorker.cancel(appContext, task.id)
         }
     }
 }

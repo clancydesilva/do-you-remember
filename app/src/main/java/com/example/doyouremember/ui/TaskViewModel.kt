@@ -37,6 +37,16 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         list.any { it.isDone }
     }
 
+    init {
+        // Synchronize reminders for all existing incomplete tasks on startup
+        viewModelScope.launch {
+            val activeTasks = taskDao.getAllOnce().filter { !it.isDone }
+            for (task in activeTasks) {
+                syncReminderForTask(task)
+            }
+        }
+    }
+
     // Quickly inserts a simple text-only task with no schedule required
     fun addQuickTask(rawTitle: String) {
         val cleanTitle = rawTitle.trim()
@@ -134,7 +144,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
             ReminderWorker.cancel(appContext, task.id)
         } else if (triggerAtMillis <= nowMillis) {
             // Current time is already within the chosen time block or at due time: post notification now
-            ReminderWorker.cancel(appContext, task.id)
+            WorkManagerCancelOnly(task.id)
             ReminderNotificationHelper.showReminder(
                 context = appContext,
                 taskId = task.id,
@@ -142,6 +152,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                 isPersistent = task.isPersistent
             )
         } else {
+            ReminderNotificationHelper.cancelNotification(appContext, task.id)
             ReminderWorker.schedule(
                 context = appContext,
                 taskId = task.id,
@@ -150,5 +161,10 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                 isPersistent = task.isPersistent
             )
         }
+    }
+
+    private fun WorkManagerCancelOnly(taskId: Long) {
+        androidx.work.WorkManager.getInstance(appContext)
+            .cancelUniqueWork("task_reminder_$taskId")
     }
 }

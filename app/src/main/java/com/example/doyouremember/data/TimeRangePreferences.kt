@@ -41,18 +41,20 @@ class TimeRangePreferences(context: Context) {
         return "$start - $end"
     }
 
-    // Calculates the next notification timestamp for a task from its date/time and time-range block
+    // Calculates the notification start timestamp for a task from its date/time, block, and creation time
     fun computeTriggerAtMillis(
         dueAtMillis: Long?,
         timeRange: TimeRange,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        createdAtMillis: Long = nowMillis
     ): Long? {
         return computeTriggerForWindow(
             dueAtMillis = dueAtMillis,
             timeRange = timeRange,
             startMinutes = getStartMinutes(timeRange),
             endMinutes = getEndMinutes(timeRange),
-            nowMillis = nowMillis
+            nowMillis = nowMillis,
+            createdAtMillis = createdAtMillis
         )
     }
 
@@ -84,21 +86,23 @@ class TimeRangePreferences(context: Context) {
             return String.format(Locale.US, "%02d:%02d", hours, minutes)
         }
 
-        // Pure helper computing trigger millis: fires immediately if nowMillis is inside the active block
+        // Computes when a task's reminder begins appearing; once started, it remains past-due even after the window ends
         fun computeTriggerForWindow(
             dueAtMillis: Long?,
             timeRange: TimeRange,
             startMinutes: Int,
             endMinutes: Int,
-            nowMillis: Long
+            nowMillis: Long,
+            createdAtMillis: Long = nowMillis
         ): Long? {
             if (timeRange == TimeRange.NONE) {
                 return dueAtMillis
             }
 
-            val baseMillis = dueAtMillis ?: nowMillis
+            // Anchor the time block to the explicit due date if chosen, otherwise to when the task was created
+            val anchorMillis = dueAtMillis ?: createdAtMillis
             val startCalendar = Calendar.getInstance().apply {
-                timeInMillis = baseMillis
+                timeInMillis = anchorMillis
                 set(Calendar.HOUR_OF_DAY, startMinutes / 60)
                 set(Calendar.MINUTE, startMinutes % 60)
                 set(Calendar.SECOND, 0)
@@ -106,7 +110,7 @@ class TimeRangePreferences(context: Context) {
             }
 
             val endCalendar = Calendar.getInstance().apply {
-                timeInMillis = baseMillis
+                timeInMillis = anchorMillis
                 set(Calendar.HOUR_OF_DAY, endMinutes / 60)
                 set(Calendar.MINUTE, endMinutes % 60)
                 set(Calendar.SECOND, 59)
@@ -116,13 +120,8 @@ class TimeRangePreferences(context: Context) {
                 }
             }
 
-            // If we are currently inside the chosen block window (e.g. 08:38 during Morning 07:00-11:00), fire now
-            if (nowMillis in startCalendar.timeInMillis..endCalendar.timeInMillis) {
-                return nowMillis
-            }
-
-            // If no explicit future date was set and today's entire block window has already ended, schedule tomorrow
-            if (dueAtMillis == null && nowMillis > endCalendar.timeInMillis) {
+            // Only schedule for the next day if the task was created after that day's block window had already ended
+            if (dueAtMillis == null && createdAtMillis > endCalendar.timeInMillis) {
                 startCalendar.add(Calendar.DAY_OF_YEAR, 1)
             }
 

@@ -5,15 +5,16 @@
     android:layout_height="match_parent"
     android:padding="16dp">
 
-    <!-- Remaining tasks count and button to clear completed tasks -->
+    <!-- Remaining tasks count anchored with stable height independent of Clear Completed visibility -->
     <TextView
         android:id="@+id/remainingTasksText"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="48dp"
         android:textColor="@color/text_secondary"
         android:textSize="14sp"
         android:textStyle="bold"
-        app:layout_constraintBottom_toBottomOf="@+id/clearCompletedButton"
         app:layout_constraintEnd_toStartOf="@+id/clearCompletedButton"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
@@ -26,8 +27,9 @@
         android:minHeight="48dp"
         android:text="@string/action_clear_completed"
         android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="@+id/remainingTasksText"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintTop_toTopOf="@+id/remainingTasksText" />
 
     <!-- Fast-add input field: type text and confirm immediately -->
     <EditText
@@ -44,7 +46,7 @@
         android:textColor="@color/text_primary"
         app:layout_constraintEnd_toStartOf="@+id/quickAddButton"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/clearCompletedButton" />
+        app:layout_constraintTop_toBottomOf="@+id/remainingTasksText" />
 
     <Button
         android:id="@+id/quickAddButton"

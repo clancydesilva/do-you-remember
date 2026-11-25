@@ -12,6 +12,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import com.example.doyouremember.R
+import com.example.doyouremember.data.AlertMode
+import com.example.doyouremember.data.LocationPin
 import com.example.doyouremember.data.Recurrence
 import com.example.doyouremember.data.TimeRange
 import com.example.doyouremember.data.TimeRangePreferences
@@ -21,7 +23,7 @@ import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
 
-// Screen for creating or editing a task with optional date/time, time-range, recurrence, and persistence
+// Screen for creating or editing a task with optional date/time, location pins, time-range, recurrence, and alert mode
 class TaskEditFragment : Fragment() {
 
     private var _binding: FragmentTaskEditBinding? = null
@@ -30,8 +32,11 @@ class TaskEditFragment : Fragment() {
     private val viewModel: TaskViewModel by activityViewModels()
     private val args: TaskEditFragmentArgs by navArgs()
 
-    // Holds the currently selected optional timestamp in milliseconds
     private var selectedDueAtMillis: Long? = null
+    private var selectedLocationQuery: String? = null
+    private var selectedLocationPinsSerialized: String = ""
+    private var selectedLocationRadiusMeters: Int = 250
+    private var loadedExistingTask: Boolean = false
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -45,27 +50,51 @@ class TaskEditFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        // Populate radio button labels with the user's configured time windows
         bindTimeRangeWindowLabels()
 
-        // Restore saved timestamp across screen rotations if present
-        if (savedInstanceState != null && savedInstanceState.containsKey(KEY_DUE_MILLIS)) {
-            selectedDueAtMillis = savedInstanceState.getLong(KEY_DUE_MILLIS)
+        if (savedInstanceState != null) {
+            if (savedInstanceState.containsKey(KEY_DUE_MILLIS)) {
+                selectedDueAtMillis = savedInstanceState.getLong(KEY_DUE_MILLIS)
+            }
+            selectedLocationQuery = savedInstanceState.getString(KEY_LOC_QUERY)
+            selectedLocationPinsSerialized = savedInstanceState.getString(KEY_LOC_PINS, "")
+            selectedLocationRadiusMeters = savedInstanceState.getInt(KEY_LOC_RADIUS, 250)
+            loadedExistingTask = savedInstanceState.getBoolean(KEY_LOADED_EXISTING, false)
             updateDateTimeLabel()
-        } else if (args.taskId > 0L) {
-            // Load existing task details when editing
+            updateLocationLabel()
+        } else if (args.taskId > 0L && !loadedExistingTask) {
+            loadedExistingTask = true
             lifecycleScope.launch {
                 val task = viewModel.getTaskById(args.taskId)
                 if (task != null && _binding != null) {
                     binding.editTaskTitle.setText(task.title)
                     selectedDueAtMillis = task.dueAtMillis
+                    selectedLocationQuery = task.locationQuery
+                    selectedLocationPinsSerialized = task.locationPinsSerialized
+                    selectedLocationRadiusMeters = task.locationRadiusMeters
                     updateDateTimeLabel()
+                    updateLocationLabel()
                     selectTimeRangeRadio(task.timeRange)
                     selectRecurrenceRadio(task.recurrence)
+                    selectAlertModeRadio(task.alertMode)
                     binding.persistentNotificationCheckBox.isChecked = task.isPersistent
                 }
             }
         }
+
+        // Observe pinned locations returned from LocationPickerFragment
+        val savedStateHandle = findNavController().currentBackStackEntry?.savedStateHandle
+        savedStateHandle?.getLiveData<String>(LocationPickerFragment.RESULT_LOCATION_PINS)
+            ?.observe(viewLifecycleOwner) { pinsSerialized ->
+                if (!pinsSerialized.isNullOrBlank()) {
+                    selectedLocationPinsSerialized = pinsSerialized
+                    selectedLocationQuery =
+                        savedStateHandle.get<String>(LocationPickerFragment.RESULT_LOCATION_QUERY)
+                    selectedLocationRadiusMeters =
+                        savedStateHandle.get<Int>(LocationPickerFragment.RESULT_LOCATION_RADIUS) ?: 250
+                    updateLocationLabel()
+                }
+            }
 
         binding.pickDateButton.setOnClickListener { showDatePicker() }
         binding.pickTimeButton.setOnClickListener { showTimePicker() }
@@ -74,11 +103,21 @@ class TaskEditFragment : Fragment() {
             updateDateTimeLabel()
         }
 
+        binding.pickLocationButton.setOnClickListener {
+            val action = TaskEditFragmentDirections.actionTaskEditFragmentToLocationPickerFragment()
+            findNavController().navigate(action)
+        }
+        binding.clearLocationButton.setOnClickListener {
+            selectedLocationQuery = null
+            selectedLocationPinsSerialized = ""
+            savedStateHandle?.remove<String>(LocationPickerFragment.RESULT_LOCATION_PINS)
+            updateLocationLabel()
+        }
+
         binding.saveTaskButton.setOnClickListener { saveAndReturn() }
         binding.cancelTaskButton.setOnClickListener { findNavController().navigateUp() }
     }
 
-    // Displays configured start and end times next to Morning, Afternoon, Evening, and Night options
     private fun bindTimeRangeWindowLabels() {
         val prefs = TimeRangePreferences(requireContext())
         binding.radioRangeMorning.text =
@@ -91,7 +130,6 @@ class TaskEditFragment : Fragment() {
             "${TimeRange.NIGHT.displayName} (${prefs.formatBlockWindow(TimeRange.NIGHT)})"
     }
 
-    // Opens a DatePickerDialog preserving any previously chosen clock time
     private fun showDatePicker() {
         val calendar = Calendar.getInstance().apply {
             selectedDueAtMillis?.let { timeInMillis = it }
@@ -112,7 +150,6 @@ class TaskEditFragment : Fragment() {
         ).show()
     }
 
-    // Opens a TimePickerDialog preserving any previously chosen calendar date
     private fun showTimePicker() {
         val calendar = Calendar.getInstance().apply {
             selectedDueAtMillis?.let { timeInMillis = it }
@@ -141,7 +178,21 @@ class TaskEditFragment : Fragment() {
         }
     }
 
-    // Validates the title, persists the task via ViewModel, and returns to the list
+    private fun updateLocationLabel() {
+        val pins = LocationPin.deserializeList(selectedLocationPinsSerialized)
+        binding.selectedLocationText.text = if (pins.isNotEmpty()) {
+            val label = selectedLocationQuery?.takeIf { it.isNotBlank() } ?: pins.first().name
+            getString(
+                R.string.location_selected_summary_format,
+                label,
+                pins.size,
+                selectedLocationRadiusMeters
+            )
+        } else {
+            getString(R.string.no_location_selected)
+        }
+    }
+
     private fun saveAndReturn() {
         val title = binding.editTaskTitle.text.toString().trim()
         if (title.isEmpty()) {
@@ -154,7 +205,11 @@ class TaskEditFragment : Fragment() {
             dueAtMillis = selectedDueAtMillis,
             timeRange = readSelectedTimeRange(),
             recurrence = readSelectedRecurrence(),
-            isPersistent = binding.persistentNotificationCheckBox.isChecked
+            isPersistent = binding.persistentNotificationCheckBox.isChecked,
+            locationQuery = selectedLocationQuery,
+            locationPinsSerialized = selectedLocationPinsSerialized,
+            locationRadiusMeters = selectedLocationRadiusMeters,
+            alertMode = readSelectedAlertMode()
         )
         findNavController().navigateUp()
     }
@@ -193,9 +248,30 @@ class TaskEditFragment : Fragment() {
         binding.recurrenceRadioGroup.check(id)
     }
 
+    private fun readSelectedAlertMode(): AlertMode = when (binding.alertModeRadioGroup.checkedRadioButtonId) {
+        R.id.radioAlertVibrateMultiple -> AlertMode.VIBRATE_MULTIPLE
+        R.id.radioAlertSound -> AlertMode.SOUND
+        R.id.radioAlertSoundAndVibrate -> AlertMode.SOUND_AND_VIBRATE
+        else -> AlertMode.DEFAULT
+    }
+
+    private fun selectAlertModeRadio(mode: AlertMode) {
+        val id = when (mode) {
+            AlertMode.VIBRATE_MULTIPLE -> R.id.radioAlertVibrateMultiple
+            AlertMode.SOUND -> R.id.radioAlertSound
+            AlertMode.SOUND_AND_VIBRATE -> R.id.radioAlertSoundAndVibrate
+            AlertMode.DEFAULT -> R.id.radioAlertDefault
+        }
+        binding.alertModeRadioGroup.check(id)
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         selectedDueAtMillis?.let { outState.putLong(KEY_DUE_MILLIS, it) }
+        outState.putString(KEY_LOC_QUERY, selectedLocationQuery)
+        outState.putString(KEY_LOC_PINS, selectedLocationPinsSerialized)
+        outState.putInt(KEY_LOC_RADIUS, selectedLocationRadiusMeters)
+        outState.putBoolean(KEY_LOADED_EXISTING, loadedExistingTask)
     }
 
     override fun onDestroyView() {
@@ -205,5 +281,9 @@ class TaskEditFragment : Fragment() {
 
     companion object {
         private const val KEY_DUE_MILLIS = "key_due_millis"
+        private const val KEY_LOC_QUERY = "key_loc_query"
+        private const val KEY_LOC_PINS = "key_loc_pins"
+        private const val KEY_LOC_RADIUS = "key_loc_radius"
+        private const val KEY_LOADED_EXISTING = "key_loaded_existing"
     }
 }

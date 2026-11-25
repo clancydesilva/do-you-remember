@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.example.doyouremember.data.AlertMode
 import com.example.doyouremember.data.Recurrence
 import com.example.doyouremember.data.Task
 import com.example.doyouremember.data.TimeRange
@@ -35,14 +36,12 @@ class TaskAdapter(
             onDeleteClick: (Task) -> Unit
         ) {
             binding.taskTitle.text = task.title
-            // Apply strike-through text flag when a task is completed
             binding.taskTitle.paintFlags = if (task.isDone) {
                 binding.taskTitle.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
             } else {
                 binding.taskTitle.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
             }
 
-            // Format optional scheduling details (due date/time, time block window, recurrence, persistent)
             val summary = formatScheduleSummary(task)
             if (summary.isNotEmpty()) {
                 binding.taskScheduleSummary.text = summary
@@ -51,7 +50,6 @@ class TaskAdapter(
                 binding.taskScheduleSummary.visibility = View.GONE
             }
 
-            // Clear listener before setting checked state to avoid recycled view callback triggers
             binding.taskCheckBox.setOnCheckedChangeListener(null)
             binding.taskCheckBox.isChecked = task.isDone
             binding.taskCheckBox.setOnCheckedChangeListener { _, _ -> onToggleDone(task) }
@@ -60,12 +58,17 @@ class TaskAdapter(
             binding.deleteButton.setOnClickListener { onDeleteClick(task) }
         }
 
-        // Builds a readable subtitle from optional date, configured time range window, recurrence, and persistence
+        // Builds a readable subtitle from optional date, location pins, time window, recurrence, alert mode, and persistence
         private fun formatScheduleSummary(task: Task): String {
             val parts = mutableListOf<String>()
             task.dueAtMillis?.let { millis ->
                 val formatter = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
                 parts.add(formatter.format(Date(millis)))
+            }
+            val pins = task.locationPins
+            if (pins.isNotEmpty()) {
+                val label = task.locationQuery?.takeIf { it.isNotBlank() } ?: pins.first().name
+                parts.add("Near $label (${pins.size} pins, ${task.locationRadiusMeters}m)")
             }
             if (task.timeRange != TimeRange.NONE) {
                 val window = timeRangePreferences.formatBlockWindow(task.timeRange)
@@ -73,6 +76,9 @@ class TaskAdapter(
             }
             if (task.recurrence != Recurrence.NONE) {
                 parts.add(task.recurrence.displayName)
+            }
+            if (task.alertMode != AlertMode.DEFAULT) {
+                parts.add(task.alertMode.displayName)
             }
             if (task.isPersistent) {
                 parts.add("Persistent")
@@ -90,7 +96,6 @@ class TaskAdapter(
         holder.bind(getItem(position), onToggleDone, onItemClick, onDeleteClick)
     }
 
-    // Computes minimal updates between old and new task lists off the main thread
     private object TaskDiffCallback : DiffUtil.ItemCallback<Task>() {
         override fun areItemsTheSame(oldItem: Task, newItem: Task): Boolean =
             oldItem.id == newItem.id

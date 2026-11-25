@@ -20,6 +20,10 @@
     <string name="action_pick_date">Pick Date</string>
     <string name="action_pick_time">Pick Time</string>
     <string name="action_clear_date_time">Clear</string>
+    <string name="label_optional_location">Optional Location Proximity Reminder</string>
+    <string name="no_location_selected">No location reminder set</string>
+    <string name="action_pick_location_map">Search and Pin Locations on Map</string>
+    <string name="location_selected_summary_format">Near %1$s (%2$d matching pins, %3$dm radius)</string>
     <string name="label_optional_time_range">Optional Time-of-Day Block</string>
     <string name="time_range_none">No time block</string>
     <string name="time_range_morning">Morning</string>
@@ -30,13 +34,33 @@
     <string name="recurrence_none">One-time</string>
     <string name="recurrence_daily">Daily (auto-resets when completed)</string>
     <string name="recurrence_weekly">Weekly (auto-resets when completed)</string>
+    <string name="label_alert_mode">Notification Alert Style (Vibration / Sound)</string>
+    <string name="alert_mode_default">Standard notification</string>
+    <string name="alert_mode_vibrate_multiple">Multiple Vibrates (3-pulse burst)</string>
+    <string name="alert_mode_sound">Sound alert</string>
+    <string name="alert_mode_sound_and_vibrate">Sound + Multiple Vibrates</string>
     <string name="label_persistent_notification">Persistent notification (stays active until completed in-app)</string>
     <string name="notification_persistent_subtitle">Tap to open app and complete this task</string>
     <string name="action_save_task">Save Task</string>
     <string name="action_cancel">Cancel</string>
     <string name="error_title_required">Please enter a task title</string>
 
-    <!-- Settings and About Screens (Phase 2) -->
+    <!-- Location Picker Map Screen -->
+    <string name="title_location_picker">Search and Pin Locations</string>
+    <string name="hint_search_location">Search place or chain (e.g. Tesco, Pharmacy)...</string>
+    <string name="action_search">Search</string>
+    <string name="location_picker_instructions">Search a place name to pin all matching locations, or tap the map to add a pin.</string>
+    <string name="location_searching_status">Searching matching locations...</string>
+    <string name="location_no_matches_found">No matching locations found. Try another search or tap the map to pin.</string>
+    <string name="location_matches_pinned_format">Pinned %1$d matching locations for "%2$s"</string>
+    <string name="label_trigger_radius">Notification Trigger Radius</string>
+    <string name="radius_100m">100m</string>
+    <string name="radius_250m">250m</string>
+    <string name="radius_500m">500m</string>
+    <string name="action_use_pinned_locations">Use Pinned Locations</string>
+    <string name="error_no_pins_selected">Search or tap the map to pin at least one location</string>
+
+    <!-- Settings and About Screens -->
     <string name="title_settings">Time Block Settings</string>
     <string name="title_about">About and Help</string>
     <string name="menu_settings">Settings</string>
@@ -46,5 +70,5 @@
     <string name="action_change_end_time">Change End</string>
     <string name="action_reset_defaults">Reset Default Times</string>
     <string name="about_heading">Do You Remember: To-Do List and Reminder App</string>
-    <string name="about_body">Do You Remember is a fast checklist first, with optional scheduling layered on top when you need it.\n\n1. Simple Tasks: Type a title in the quick-add box on the main screen and tap Add. Tick the checkbox when done.\n\n2. Timed Tasks: Tap any task (or tap Add Task with Schedule Options) to pick a specific date and time for a notification reminder.\n\n3. Time-Range Tasks: Assign a task to Morning, Afternoon, Evening, or Night instead of an exact minute. Customize each block in Time Block Settings.\n\n4. Recurring Tasks: Mark daily or weekly chores so they automatically reset for the next day or week when checked off.\n\n5. Persistent Notifications: Enable the Persistent Notification checkbox on any scheduled task so its reminder stays pinned as an ongoing notification until you complete the task in the app.</string>
+    <string name="about_body">Do You Remember is a fast checklist first, with optional scheduling and location reminders layered on top.\n\n1. Simple Tasks: Type a title in the quick-add box on the main screen and tap Add. Tick the checkbox when done.\n\n2. Timed Tasks: Tap any task (or tap Add Task with Schedule Options) to pick a specific date and time.\n\n3. Location Proximity Tasks: Search a store or place name on the map to pin all matching locations and choose a 100m, 250m, or 500m trigger radius with Multiple Vibrates or Sound.\n\n4. Time-Range Tasks: Assign a task to Morning, Afternoon, Evening, or Night and customize each block in Time Block Settings.\n\n5. Recurring and Persistent Tasks: Mark daily or weekly chores so they auto-reset, or enable Persistent Notification so the reminder stays pinned until completed in-app.</string>
 </resources>

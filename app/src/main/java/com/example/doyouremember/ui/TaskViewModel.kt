@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.map
 import androidx.lifecycle.viewModelScope
+import com.example.doyouremember.data.AlertMode
 import com.example.doyouremember.data.Recurrence
 import com.example.doyouremember.data.Task
 import com.example.doyouremember.data.TaskDao
@@ -12,33 +13,30 @@ import com.example.doyouremember.data.TaskDatabase
 import com.example.doyouremember.data.TaskRecurrenceHelper
 import com.example.doyouremember.data.TimeRange
 import com.example.doyouremember.data.TimeRangePreferences
+import com.example.doyouremember.location.LocationReminderManager
 import com.example.doyouremember.notifications.ReminderNotificationHelper
 import com.example.doyouremember.notifications.ReminderWorker
 import kotlinx.coroutines.launch
 
-// ViewModel managing UI task state, Room persistence, recurring resets, and WorkManager reminders
+// ViewModel managing UI task state, Room persistence, recurring resets, WorkManager reminders, and location geofences
 class TaskViewModel(application: Application) : AndroidViewModel(application) {
 
     private val appContext = application.applicationContext
     private val taskDao: TaskDao = TaskDatabase.getInstance(appContext).taskDao()
     private val timeRangePreferences = TimeRangePreferences(appContext)
 
-    // Observable list of tasks automatically updated by Room when table data changes
     val tasks: LiveData<List<Task>> = taskDao.getAllTasks()
 
-    // Transformed LiveData displaying a concise summary of incomplete tasks
     val remainingCountText: LiveData<String> = tasks.map { list ->
         val remaining = list.count { !it.isDone }
         if (remaining == 1) "1 task remaining" else "$remaining tasks remaining"
     }
 
-    // Transformed LiveData indicating whether at least one completed task can be cleared
     val hasCompletedTasks: LiveData<Boolean> = tasks.map { list ->
         list.any { it.isDone }
     }
 
     init {
-        // Ensure incomplete tasks have their future workers scheduled and active persistent reminders shown
         viewModelScope.launch {
             val activeTasks = taskDao.getAllOnce().filter { !it.isDone }
             for (task in activeTasks) {
@@ -47,7 +45,6 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // Quickly inserts a simple text-only task with no schedule required
     fun addQuickTask(rawTitle: String) {
         val cleanTitle = rawTitle.trim()
         if (cleanTitle.isEmpty()) return
@@ -56,14 +53,18 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // Inserts a new task or updates an existing task and schedules or posts its notification
+    // Inserts a new task or updates an existing task and synchronizes time and location reminders
     fun saveTask(
         existingId: Long,
         rawTitle: String,
         dueAtMillis: Long?,
         timeRange: TimeRange,
         recurrence: Recurrence,
-        isPersistent: Boolean = false
+        isPersistent: Boolean = false,
+        locationQuery: String? = null,
+        locationPinsSerialized: String = "",
+        locationRadiusMeters: Int = 250,
+        alertMode: AlertMode = AlertMode.DEFAULT
     ) {
         val cleanTitle = rawTitle.trim()
         if (cleanTitle.isEmpty()) return
@@ -72,7 +73,6 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
             if (existingId > 0L) {
                 val existing = taskDao.getTaskById(existingId)
                 if (existing != null) {
-                    // Refresh creation anchor if the user changed the task's time-range block
                     val updatedCreatedAt = if (existing.timeRange != timeRange) {
                         now
                     } else {
@@ -84,6 +84,10 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                         timeRangeName = timeRange.name,
                         recurrenceName = recurrence.name,
                         isPersistent = isPersistent,
+                        locationQuery = locationQuery,
+                        locationPinsSerialized = locationPinsSerialized,
+                        locationRadiusMeters = locationRadiusMeters,
+                        alertModeName = alertMode.name,
                         createdAtMillis = updatedCreatedAt
                     )
                     taskDao.update(updated)
@@ -96,6 +100,10 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                     timeRangeName = timeRange.name,
                     recurrenceName = recurrence.name,
                     isPersistent = isPersistent,
+                    locationQuery = locationQuery,
+                    locationPinsSerialized = locationPinsSerialized,
+                    locationRadiusMeters = locationRadiusMeters,
+                    alertModeName = alertMode.name,
                     createdAtMillis = now
                 )
                 val insertedId = taskDao.insert(newTask)
@@ -104,45 +112,52 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // Toggles completion state, clearing active notifications and resetting recurring chores
     fun toggleTaskDone(task: Task) {
         viewModelScope.launch {
-            // Completing a task in-app always dismisses any currently active notification
             ReminderNotificationHelper.cancelNotification(appContext, task.id)
+            LocationReminderManager.cancelLocationReminders(appContext, task.id)
             val updated = TaskRecurrenceHelper.applyCompletionToggle(task)
             taskDao.update(updated)
             syncReminderForTask(updated, isExplicitSave = false)
         }
     }
 
-    // Permanently removes a task from Room storage and cancels any pending or active reminder
     fun deleteTask(task: Task) {
         viewModelScope.launch {
             ReminderWorker.cancel(appContext, task.id)
+            LocationReminderManager.cancelLocationReminders(appContext, task.id)
             taskDao.delete(task)
         }
     }
 
-    // Deletes all completed tasks from the database and clears their notifications
     fun clearCompletedTasks() {
         viewModelScope.launch {
             val completed = taskDao.getAllOnce().filter { it.isDone }
             for (task in completed) {
                 ReminderWorker.cancel(appContext, task.id)
+                LocationReminderManager.cancelLocationReminders(appContext, task.id)
             }
             taskDao.deleteCompletedTasks()
         }
     }
 
-    // Loads a single task by ID for populating the edit screen
     suspend fun getTaskById(taskId: Long): Task? = taskDao.getTaskById(taskId)
 
-    // Keeps persistent notifications active once their start time has arrived, even after the block window ends
+    // Coordinates both location geofence registration and time/time-range reminders
     private fun syncReminderForTask(task: Task, isExplicitSave: Boolean) {
         if (task.id <= 0L || task.isDone) {
             ReminderWorker.cancel(appContext, task.id)
+            LocationReminderManager.cancelLocationReminders(appContext, task.id)
             return
         }
+
+        val hasLocationPins = task.locationPins.isNotEmpty()
+        if (hasLocationPins) {
+            LocationReminderManager.syncLocationReminders(appContext, task)
+        } else {
+            LocationReminderManager.cancelLocationReminders(appContext, task.id)
+        }
+
         val nowMillis = System.currentTimeMillis()
         val triggerAtMillis = timeRangePreferences.computeTriggerAtMillis(
             dueAtMillis = task.dueAtMillis,
@@ -151,38 +166,41 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
             createdAtMillis = task.createdAtMillis
         )
         if (triggerAtMillis == null) {
-            // Unscheduled simple task: only show an ongoing notification if marked persistent
             cancelWorkManagerOnly(task.id)
-            if (task.isPersistent) {
+            // Only show an immediate unscheduled notification if there are no location pins waiting for proximity
+            if (task.isPersistent && !hasLocationPins) {
                 ReminderNotificationHelper.showReminder(
                     context = appContext,
                     taskId = task.id,
                     title = task.title,
-                    isPersistent = true
+                    isPersistent = true,
+                    alertMode = if (isExplicitSave) task.alertMode else AlertMode.DEFAULT
                 )
-            } else {
+            } else if (!hasLocationPins) {
                 ReminderNotificationHelper.cancelNotification(appContext, task.id)
             }
         } else if (triggerAtMillis <= nowMillis) {
-            // Start time has arrived (during or after the block window): keep persistent notification active
             cancelWorkManagerOnly(task.id)
             if (task.isPersistent || isExplicitSave) {
                 ReminderNotificationHelper.showReminder(
                     context = appContext,
                     taskId = task.id,
                     title = task.title,
-                    isPersistent = task.isPersistent
+                    isPersistent = task.isPersistent,
+                    alertMode = if (isExplicitSave) task.alertMode else AlertMode.DEFAULT
                 )
             }
         } else {
-            // Start time is still in the future: schedule background Worker for the start of the window
-            ReminderNotificationHelper.cancelNotification(appContext, task.id)
+            if (!hasLocationPins) {
+                ReminderNotificationHelper.cancelNotification(appContext, task.id)
+            }
             ReminderWorker.schedule(
                 context = appContext,
                 taskId = task.id,
                 title = task.title,
                 triggerAtMillis = triggerAtMillis,
-                isPersistent = task.isPersistent
+                isPersistent = task.isPersistent,
+                alertMode = task.alertMode
             )
         }
     }

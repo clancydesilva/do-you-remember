@@ -24,7 +24,16 @@
             android:name="taskId"
             android:defaultValue="-1L"
             app:argType="long" />
+        <action
+            android:id="@+id/action_taskEditFragment_to_locationPickerFragment"
+            app:destination="@id/locationPickerFragment" />
     </fragment>
+
+    <fragment
+        android:id="@+id/locationPickerFragment"
+        android:name="com.example.doyouremember.ui.LocationPickerFragment"
+        android:label="@string/title_location_picker"
+        tools:layout="@layout/fragment_location_picker" />
 
     <fragment
         android:id="@+id/settingsFragment"

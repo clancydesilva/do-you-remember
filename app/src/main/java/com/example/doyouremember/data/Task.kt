@@ -20,6 +20,50 @@ enum class Recurrence(val displayName: String) {
     WEEKLY("Weekly")
 }
 
+// User-configurable notification feedback style (multiple vibrates, sound, or both)
+enum class AlertMode(val displayName: String) {
+    DEFAULT("Standard"),
+    VIBRATE_MULTIPLE("Multiple Vibrates"),
+    SOUND("Sound"),
+    SOUND_AND_VIBRATE("Sound + Multiple Vibrates")
+}
+
+// Represents a single pinned map location matched by a location search
+data class LocationPin(
+    val name: String,
+    val latitude: Double,
+    val longitude: Double
+) {
+    companion object {
+        // Serializes a list of pins into a single compact Room text column ("name|lat|lng;...")
+        fun serializeList(pins: List<LocationPin>): String {
+            return pins.joinToString(";") { pin ->
+                val cleanName = pin.name.replace("|", " ").replace(";", " ").trim()
+                "$cleanName|${pin.latitude}|${pin.longitude}"
+            }
+        }
+
+        // Deserializes a compact string back into strongly-typed LocationPin instances
+        fun deserializeList(serialized: String): List<LocationPin> {
+            if (serialized.isBlank()) return emptyList()
+            return serialized.split(";").mapNotNull { entry ->
+                val parts = entry.split("|")
+                if (parts.size == 3) {
+                    val lat = parts[1].toDoubleOrNull()
+                    val lng = parts[2].toDoubleOrNull()
+                    if (lat != null && lng != null) {
+                        LocationPin(name = parts[0], latitude = lat, longitude = lng)
+                    } else {
+                        null
+                    }
+                } else {
+                    null
+                }
+            }
+        }
+    }
+}
+
 // Room database entity representing a single to-do item in the "tasks" SQLite table
 @Entity(tableName = "tasks")
 data class Task(
@@ -43,6 +87,18 @@ data class Task(
     @ColumnInfo(name = "is_persistent")
     val isPersistent: Boolean = false,
 
+    @ColumnInfo(name = "location_query")
+    val locationQuery: String? = null,
+
+    @ColumnInfo(name = "location_pins")
+    val locationPinsSerialized: String = "",
+
+    @ColumnInfo(name = "location_radius_meters")
+    val locationRadiusMeters: Int = 250,
+
+    @ColumnInfo(name = "alert_mode_name")
+    val alertModeName: String = AlertMode.DEFAULT.name,
+
     @ColumnInfo(name = "created_at_millis")
     val createdAtMillis: Long = System.currentTimeMillis()
 ) {
@@ -53,4 +109,12 @@ data class Task(
     // Resolves the persisted recurrence string into its strongly-typed Recurrence enum
     val recurrence: Recurrence
         get() = Recurrence.values().firstOrNull { it.name == recurrenceName } ?: Recurrence.NONE
+
+    // Resolves the persisted alert mode string into its strongly-typed AlertMode enum
+    val alertMode: AlertMode
+        get() = AlertMode.values().firstOrNull { it.name == alertModeName } ?: AlertMode.DEFAULT
+
+    // Parses all stored matching map pins for this task
+    val locationPins: List<LocationPin>
+        get() = LocationPin.deserializeList(locationPinsSerialized)
 }

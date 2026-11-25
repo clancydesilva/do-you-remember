@@ -3,6 +3,12 @@
 
     <!-- Permission required on Android 13+ (API 33+) to post task reminder notifications -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Permissions for map tile loading, place search, geofencing radius checks, and multi-vibrate alerts -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
         android:allowBackup="true"
@@ -11,6 +17,12 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.DoYouRemember">
+
+        <!-- Optional Google Maps API key injected from local.properties -->
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="${MAPS_API_KEY}" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true">
@@ -23,6 +35,11 @@
         <!-- Receiver that immediately restores a persistent notification if swiped away -->
         <receiver
             android:name=".notifications.PersistentDismissReceiver"
+            android:exported="false" />
+
+        <!-- Receiver triggered when the user enters a pinned task location radius -->
+        <receiver
+            android:name=".location.LocationGeofenceReceiver"
             android:exported="false" />
     </application>
 

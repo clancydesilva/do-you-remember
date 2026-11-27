@@ -5,6 +5,8 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.doyouremember.data.Recurrence
+import com.example.doyouremember.data.Subtask
+import com.example.doyouremember.data.SubtaskState
 import com.example.doyouremember.data.Task
 import com.example.doyouremember.data.TaskDao
 import com.example.doyouremember.data.TaskDatabase
@@ -30,7 +32,6 @@ class TaskDatabaseTest {
     @Before
     fun createDb() {
         val context: Context = ApplicationProvider.getApplicationContext()
-        // In-memory database cleared automatically when the test process finishes
         db = Room.inMemoryDatabaseBuilder(context, TaskDatabase::class.java)
             .allowMainThreadQueries()
             .build()
@@ -44,21 +45,29 @@ class TaskDatabaseTest {
     }
 
     @Test
-    fun insertAndRetrieveTask() = runBlocking {
+    fun insertAndRetrieveTaskWithSubtasks() = runBlocking {
+        val subtasks = listOf(
+            Subtask("Milk", SubtaskState.DONE),
+            Subtask("Eggs", SubtaskState.SKIPPED)
+        )
         val id = taskDao.insert(
             Task(
-                title = "Buy groceries",
+                title = "Dunnes Shopping List",
                 timeRangeName = TimeRange.MORNING.name,
                 recurrenceName = Recurrence.WEEKLY.name,
-                isPersistent = true
+                isPersistent = true,
+                subtasksSerialized = Subtask.serializeList(subtasks)
             )
         )
         val loaded = taskDao.getTaskById(id)
         assertNotNull(loaded)
-        assertEquals("Buy groceries", loaded?.title)
+        assertEquals("Dunnes Shopping List", loaded?.title)
         assertEquals(TimeRange.MORNING, loaded?.timeRange)
         assertEquals(Recurrence.WEEKLY, loaded?.recurrence)
         assertTrue(loaded?.isPersistent == true)
+        assertEquals(2, loaded?.subtasks?.size)
+        assertEquals(SubtaskState.DONE, loaded?.subtasks?.get(0)?.state)
+        assertEquals(SubtaskState.SKIPPED, loaded?.subtasks?.get(1)?.state)
     }
 
     @Test
@@ -66,12 +75,10 @@ class TaskDatabaseTest {
         val id = taskDao.insert(Task(title = "Read chapter 4"))
         val initial = taskDao.getTaskById(id)!!
 
-        // Mark completed and verify update
         taskDao.update(initial.copy(isDone = true))
         val updated = taskDao.getTaskById(id)!!
         assertTrue(updated.isDone)
 
-        // Delete and verify removal
         taskDao.delete(updated)
         val afterDelete = taskDao.getTaskById(id)
         assertNull(afterDelete)

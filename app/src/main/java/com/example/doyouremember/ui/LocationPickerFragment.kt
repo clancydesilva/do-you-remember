@@ -89,8 +89,11 @@ class LocationPickerFragment : Fragment() {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupInteractiveMap() {
-        binding.locationMapWebView.settings.javaScriptEnabled = true
-        binding.locationMapWebView.settings.domStorageEnabled = true
+        binding.locationMapWebView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            userAgentString = "DoYouRememberAndroidApp/1.0 (https://doyouremember.example.com)"
+        }
         binding.locationMapWebView.addJavascriptInterface(MapTapBridge(), "AndroidMapBridge")
         binding.locationMapWebView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: android.webkit.WebView?, url: String?) {
@@ -100,7 +103,7 @@ class LocationPickerFragment : Fragment() {
             }
         }
         binding.locationMapWebView.loadDataWithBaseURL(
-            "https://openstreetmap.org",
+            "https://doyouremember.example.com",
             buildLeafletHtml(),
             "text/html",
             "UTF-8",
@@ -221,6 +224,7 @@ class LocationPickerFragment : Fragment() {
         }
     }
 
+    // Uses CartoDB Voyager CDN tiles (built on OSM data without volunteer tile server blocks)
     private fun buildLeafletHtml(): String = """
         <!DOCTYPE html>
         <html>
@@ -234,9 +238,10 @@ class LocationPickerFragment : Fragment() {
             <div id="map"></div>
             <script>
                 var map = L.map('map').setView([53.3498, -6.2603], 13);
-                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+                    subdomains: 'abcd',
                     maxZoom: 19,
-                    attribution: 'OSM'
+                    attribution: 'OSM & CARTO'
                 }).addTo(map);
                 var layerGroup = L.layerGroup().addTo(map);
                 function setCenter(lat, lng) {

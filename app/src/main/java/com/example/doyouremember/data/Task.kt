@@ -28,6 +28,66 @@ enum class AlertMode(val displayName: String) {
     SOUND_AND_VIBRATE("Sound + Multiple Vibrates")
 }
 
+// Tri-state status for a subtask inside a grouped checklist: Unticked -> Ticked -> Hyphen/Skipped -> Unticked
+enum class SubtaskState(val symbol: String, val statusLabel: String) {
+    TODO("[ ]", "Tap box to tick"),
+    DONE("[v]", "Ticked (tap box for -)"),
+    SKIPPED("[-]", "Skipped / not needed (tap to untick)");
+
+    // Both DONE (ticked) and SKIPPED (hyphen) count as resolved toward completing the group
+    val isResolved: Boolean
+        get() = this == DONE || this == SKIPPED
+
+    // Cycles through the 3 states on each box click: TODO -> DONE -> SKIPPED -> TODO
+    fun nextState(): SubtaskState = when (this) {
+        TODO -> DONE
+        DONE -> SKIPPED
+        SKIPPED -> TODO
+    }
+}
+
+// Represents a single child checklist item inside a grouped parent task (e.g. an item on a shopping list)
+data class Subtask(
+    val title: String,
+    val state: SubtaskState = SubtaskState.TODO
+) {
+    companion object {
+        // Serializes subtasks into a compact Room column ("title|STATE;...")
+        fun serializeList(subtasks: List<Subtask>): String {
+            return subtasks.joinToString(";") { item ->
+                val cleanTitle = item.title.replace("|", " ").replace(";", " ").trim()
+                "$cleanTitle|${item.state.name}"
+            }
+        }
+
+        // Deserializes the stored Room column back into a list of Subtask items
+        fun deserializeList(serialized: String): List<Subtask> {
+            if (serialized.isBlank()) return emptyList()
+            return serialized.split(";").mapNotNull { entry ->
+                val parts = entry.split("|")
+                if (parts.isNotEmpty() && parts[0].isNotBlank()) {
+                    val stateName = parts.getOrNull(1) ?: SubtaskState.TODO.name
+                    val state = SubtaskState.values().firstOrNull { it.name == stateName }
+                        ?: SubtaskState.TODO
+                    Subtask(title = parts[0], state = state)
+                } else {
+                    null
+                }
+            }
+        }
+
+        // Returns true when a group has at least one subtask and all are either DONE (tick) or SKIPPED (-)
+        fun areAllResolved(subtasks: List<Subtask>): Boolean {
+            return subtasks.isNotEmpty() && subtasks.all { it.state.isResolved }
+        }
+
+        // Resets all subtasks back to TODO when a recurring grouped task advances to its next cycle
+        fun resetAllToTodo(subtasks: List<Subtask>): List<Subtask> {
+            return subtasks.map { it.copy(state = SubtaskState.TODO) }
+        }
+    }
+}
+
 // Represents a single pinned map location matched by a location search
 data class LocationPin(
     val name: String,
@@ -64,7 +124,7 @@ data class LocationPin(
     }
 }
 
-// Room database entity representing a single to-do item in the "tasks" SQLite table
+// Room database entity representing a single or grouped to-do item in the "tasks" SQLite table
 @Entity(tableName = "tasks")
 data class Task(
     @PrimaryKey(autoGenerate = true)
@@ -99,22 +159,24 @@ data class Task(
     @ColumnInfo(name = "alert_mode_name")
     val alertModeName: String = AlertMode.DEFAULT.name,
 
+    @ColumnInfo(name = "subtasks")
+    val subtasksSerialized: String = "",
+
     @ColumnInfo(name = "created_at_millis")
     val createdAtMillis: Long = System.currentTimeMillis()
 ) {
-    // Resolves the persisted time range string into its strongly-typed TimeRange enum
     val timeRange: TimeRange
         get() = TimeRange.values().firstOrNull { it.name == timeRangeName } ?: TimeRange.NONE
 
-    // Resolves the persisted recurrence string into its strongly-typed Recurrence enum
     val recurrence: Recurrence
         get() = Recurrence.values().firstOrNull { it.name == recurrenceName } ?: Recurrence.NONE
 
-    // Resolves the persisted alert mode string into its strongly-typed AlertMode enum
     val alertMode: AlertMode
         get() = AlertMode.values().firstOrNull { it.name == alertModeName } ?: AlertMode.DEFAULT
 
-    // Parses all stored matching map pins for this task
     val locationPins: List<LocationPin>
         get() = LocationPin.deserializeList(locationPinsSerialized)
+
+    val subtasks: List<Subtask>
+        get() = Subtask.deserializeList(subtasksSerialized)
 }

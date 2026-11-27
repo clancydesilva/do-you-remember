@@ -6,16 +6,37 @@ object TaskRecurrenceHelper {
     private const val MILLIS_PER_DAY = 24L * 60L * 60L * 1000L
     private const val MILLIS_PER_WEEK = 7L * MILLIS_PER_DAY
 
-    // Resets recurring tasks and advances their due timestamp instead of leaving them completed
+    // Toggles one-time tasks (including syncing their subtasks) or advances/resets recurring tasks
     fun applyCompletionToggle(task: Task, nowMillis: Long = System.currentTimeMillis()): Task {
-        // Non-recurring tasks simply toggle between done and not done
+        val currentSubtasks = task.subtasks
+
+        // Non-recurring tasks toggle between done and not done, updating any child subtasks accordingly
         if (task.recurrence == Recurrence.NONE) {
-            return task.copy(isDone = !task.isDone)
+            val nextDone = !task.isDone
+            val updatedSubtasksSerialized = if (currentSubtasks.isNotEmpty()) {
+                val targetState = if (nextDone) SubtaskState.DONE else SubtaskState.TODO
+                Subtask.serializeList(currentSubtasks.map { it.copy(state = targetState) })
+            } else {
+                task.subtasksSerialized
+            }
+            return task.copy(
+                isDone = nextDone,
+                subtasksSerialized = updatedSubtasksSerialized
+            )
         }
 
-        // If a recurring task was somehow marked done, unchecking restores it to active
+        // Reset any subtasks back to TODO when a recurring task cycles
+        val resetSubtasksSerialized = if (currentSubtasks.isNotEmpty()) {
+            Subtask.serializeList(Subtask.resetAllToTodo(currentSubtasks))
+        } else {
+            task.subtasksSerialized
+        }
+
         if (task.isDone) {
-            return task.copy(isDone = false)
+            return task.copy(
+                isDone = false,
+                subtasksSerialized = resetSubtasksSerialized
+            )
         }
 
         // Advance recurring task from its current due time (or from now if none/past)
@@ -28,7 +49,8 @@ object TaskRecurrenceHelper {
 
         return task.copy(
             isDone = false,
-            dueAtMillis = baseMillis + intervalMillis
+            dueAtMillis = baseMillis + intervalMillis,
+            subtasksSerialized = resetSubtasksSerialized
         )
     }
 }

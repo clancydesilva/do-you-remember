@@ -23,6 +23,10 @@ interface TaskDao {
     )
     fun getAllTasks(): LiveData<List<Task>>
 
+    // Observes a single task by ID so the grouped task detail screen updates live as subtasks cycle
+    @Query("SELECT * FROM tasks WHERE id = :taskId LIMIT 1")
+    fun observeTaskById(taskId: Long): LiveData<Task?>
+
     // Fetches a snapshot of all tasks once for testing and background operations
     @Query("SELECT * FROM tasks ORDER BY is_done ASC, created_at_millis DESC")
     suspend fun getAllOnce(): List<Task>

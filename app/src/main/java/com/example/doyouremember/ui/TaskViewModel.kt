@@ -7,6 +7,8 @@ import androidx.lifecycle.map
 import androidx.lifecycle.viewModelScope
 import com.example.doyouremember.data.AlertMode
 import com.example.doyouremember.data.Recurrence
+import com.example.doyouremember.data.Subtask
+import com.example.doyouremember.data.SubtaskState
 import com.example.doyouremember.data.Task
 import com.example.doyouremember.data.TaskDao
 import com.example.doyouremember.data.TaskDatabase
@@ -18,7 +20,7 @@ import com.example.doyouremember.notifications.ReminderNotificationHelper
 import com.example.doyouremember.notifications.ReminderWorker
 import kotlinx.coroutines.launch
 
-// ViewModel managing UI task state, Room persistence, recurring resets, WorkManager reminders, and location geofences
+// ViewModel managing UI task state, Room persistence, subtasks, WorkManager reminders, and location geofences
 class TaskViewModel(application: Application) : AndroidViewModel(application) {
 
     private val appContext = application.applicationContext
@@ -46,6 +48,8 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun observeTaskById(taskId: Long): LiveData<Task?> = taskDao.observeTaskById(taskId)
+
     fun addQuickTask(rawTitle: String) {
         val cleanTitle = rawTitle.trim()
         if (cleanTitle.isEmpty()) return
@@ -54,7 +58,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // Inserts a new task or updates an existing task and synchronizes time and location reminders
+    // Inserts a new task or updates an existing task and synchronizes time, location, and subtask completion state
     fun saveTask(
         existingId: Long,
         rawTitle: String,
@@ -65,12 +69,14 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         locationQuery: String? = null,
         locationPinsSerialized: String = "",
         locationRadiusMeters: Int = 250,
-        alertMode: AlertMode = AlertMode.DEFAULT
+        alertMode: AlertMode = AlertMode.DEFAULT,
+        subtasksSerialized: String = ""
     ) {
         val cleanTitle = rawTitle.trim()
         if (cleanTitle.isEmpty()) return
         viewModelScope.launch {
             val now = System.currentTimeMillis()
+            val parsedSubtasks = Subtask.deserializeList(subtasksSerialized)
             if (existingId > 0L) {
                 val existing = taskDao.getTaskById(existingId)
                 if (existing != null) {
@@ -79,8 +85,14 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                     } else {
                         existing.createdAtMillis
                     }
+                    val computedDone = if (parsedSubtasks.isNotEmpty()) {
+                        Subtask.areAllResolved(parsedSubtasks)
+                    } else {
+                        existing.isDone
+                    }
                     val updated = existing.copy(
                         title = cleanTitle,
+                        isDone = computedDone,
                         dueAtMillis = dueAtMillis,
                         timeRangeName = timeRange.name,
                         recurrenceName = recurrence.name,
@@ -89,14 +101,17 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                         locationPinsSerialized = locationPinsSerialized,
                         locationRadiusMeters = locationRadiusMeters,
                         alertModeName = alertMode.name,
+                        subtasksSerialized = subtasksSerialized,
                         createdAtMillis = updatedCreatedAt
                     )
                     taskDao.update(updated)
                     syncReminderForTask(updated, isExplicitSave = true)
                 }
             } else {
+                val computedDone = parsedSubtasks.isNotEmpty() && Subtask.areAllResolved(parsedSubtasks)
                 val newTask = Task(
                     title = cleanTitle,
+                    isDone = computedDone,
                     dueAtMillis = dueAtMillis,
                     timeRangeName = timeRange.name,
                     recurrenceName = recurrence.name,
@@ -105,11 +120,84 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                     locationPinsSerialized = locationPinsSerialized,
                     locationRadiusMeters = locationRadiusMeters,
                     alertModeName = alertMode.name,
+                    subtasksSerialized = subtasksSerialized,
                     createdAtMillis = now
                 )
                 val insertedId = taskDao.insert(newTask)
                 syncReminderForTask(newTask.copy(id = insertedId), isExplicitSave = true)
             }
+            stopLocationTrackingIfIdle()
+        }
+    }
+
+    // Cycles a subtask through TODO -> DONE (tick) -> SKIPPED (hyphen) -> TODO and auto-completes parent group
+    fun cycleSubtaskState(taskId: Long, subtaskIndex: Int) {
+        viewModelScope.launch {
+            val task = taskDao.getTaskById(taskId) ?: return@launch
+            val currentList = task.subtasks.toMutableList()
+            if (subtaskIndex !in currentList.indices) return@launch
+
+            val target = currentList[subtaskIndex]
+            currentList[subtaskIndex] = target.copy(state = target.state.nextState())
+            val allResolved = Subtask.areAllResolved(currentList)
+            val serialized = Subtask.serializeList(currentList)
+
+            if (allResolved) {
+                ReminderNotificationHelper.cancelNotification(appContext, task.id)
+                LocationReminderManager.cancelLocationReminders(appContext, task.id)
+                val updated = if (task.recurrence != Recurrence.NONE) {
+                    TaskRecurrenceHelper.applyCompletionToggle(
+                        task.copy(subtasksSerialized = serialized, isDone = false)
+                    )
+                } else {
+                    task.copy(subtasksSerialized = serialized, isDone = true)
+                }
+                taskDao.update(updated)
+                syncReminderForTask(updated, isExplicitSave = false)
+            } else {
+                val updated = task.copy(subtasksSerialized = serialized, isDone = false)
+                taskDao.update(updated)
+                syncReminderForTask(updated, isExplicitSave = false)
+            }
+            stopLocationTrackingIfIdle()
+        }
+    }
+
+    // Appends a new TODO subtask to a grouped task and re-opens the group if it was previously completed
+    fun addSubtaskToGroup(taskId: Long, rawSubtaskTitle: String) {
+        val cleanTitle = rawSubtaskTitle.trim()
+        if (cleanTitle.isEmpty()) return
+        viewModelScope.launch {
+            val task = taskDao.getTaskById(taskId) ?: return@launch
+            val updatedList = task.subtasks + Subtask(title = cleanTitle, state = SubtaskState.TODO)
+            val updated = task.copy(
+                subtasksSerialized = Subtask.serializeList(updatedList),
+                isDone = false
+            )
+            taskDao.update(updated)
+            syncReminderForTask(updated, isExplicitSave = false)
+            stopLocationTrackingIfIdle()
+        }
+    }
+
+    // Removes a subtask from a grouped task and recalculates whether the remaining items are all resolved
+    fun removeSubtaskFromGroup(taskId: Long, subtaskIndex: Int) {
+        viewModelScope.launch {
+            val task = taskDao.getTaskById(taskId) ?: return@launch
+            val currentList = task.subtasks.toMutableList()
+            if (subtaskIndex !in currentList.indices) return@launch
+            currentList.removeAt(subtaskIndex)
+            val allResolved = if (currentList.isNotEmpty()) {
+                Subtask.areAllResolved(currentList)
+            } else {
+                task.isDone
+            }
+            val updated = task.copy(
+                subtasksSerialized = Subtask.serializeList(currentList),
+                isDone = allResolved
+            )
+            taskDao.update(updated)
+            syncReminderForTask(updated, isExplicitSave = false)
             stopLocationTrackingIfIdle()
         }
     }
@@ -154,7 +242,6 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         LocationReminderManager.stopLocationUpdatesIfNoActiveTasks(appContext, activeLocationCount)
     }
 
-    // Coordinates both location geofence registration and time/time-range reminders
     private fun syncReminderForTask(task: Task, isExplicitSave: Boolean) {
         if (task.id <= 0L || task.isDone) {
             ReminderWorker.cancel(appContext, task.id)

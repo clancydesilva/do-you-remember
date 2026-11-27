@@ -3,6 +3,7 @@ package com.example.doyouremember.ui
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -11,6 +12,7 @@ import android.view.inputmethod.EditorInfo
 import android.webkit.JavascriptInterface
 import android.webkit.WebViewClient
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
@@ -20,11 +22,12 @@ import com.example.doyouremember.data.LocationPin
 import com.example.doyouremember.databinding.FragmentLocationPickerBinding
 import com.example.doyouremember.location.LocationSearchHelper
 import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Interactive map screen that searches a query, pins all matching locations, and configures trigger radius
+// Interactive map screen that requests location tracking permissions, searches places, and pins all matches
 class LocationPickerFragment : Fragment() {
 
     private var _binding: FragmentLocationPickerBinding? = null
@@ -32,13 +35,26 @@ class LocationPickerFragment : Fragment() {
 
     private var userLat: Double = 53.3498
     private var userLng: Double = -6.2603
+    private var hasLiveUserLocation: Boolean = false
     private var currentQuery: String = ""
     private var matchedPins: MutableList<LocationPin> = mutableListOf()
     private var mapLoaded: Boolean = false
 
-    private val locationPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
-            fetchUserLocation()
+    // Step 1 permission launcher: foreground fine and coarse location
+    private val foregroundLocationLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
+            val granted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+            if (granted) {
+                fetchUserLocation()
+                promptBackgroundLocationIfNeeded()
+            }
+        }
+
+    // Step 2 permission launcher: background location ("Allow all the time") for proximity tracking
+    private val backgroundLocationLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
+            // Proceed whether user chose "Allow all the time" or "While using the app"
         }
 
     override fun onCreateView(
@@ -97,7 +113,10 @@ class LocationPickerFragment : Fragment() {
         binding.locationMapWebView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: android.webkit.WebView?, url: String?) {
                 mapLoaded = true
-                binding.locationMapWebView.evaluateJavascript("setCenter($userLat, $userLng);", null)
+                binding.locationMapWebView.evaluateJavascript(
+                    "setCenter($userLat, $userLng, $hasLiveUserLocation);",
+                    null
+                )
                 renderPinsOnMap()
             }
         }
@@ -110,6 +129,7 @@ class LocationPickerFragment : Fragment() {
         )
     }
 
+    // Requests foreground location permission, then prompts for background tracking permission
     private fun requestLocationPermissionsIfNeeded() {
         val hasFine = ContextCompat.checkSelfPermission(
             requireContext(),
@@ -117,13 +137,41 @@ class LocationPickerFragment : Fragment() {
         ) == PackageManager.PERMISSION_GRANTED
         if (hasFine) {
             fetchUserLocation()
+            promptBackgroundLocationIfNeeded()
         } else {
-            locationPermissionLauncher.launch(
-                arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
-                )
-            )
+            AlertDialog.Builder(requireContext())
+                .setTitle(R.string.dialog_location_permission_title)
+                .setMessage(R.string.dialog_location_permission_message)
+                .setPositiveButton(R.string.action_allow_location) { _, _ ->
+                    foregroundLocationLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION
+                        )
+                    )
+                }
+                .setNegativeButton(R.string.action_cancel, null)
+                .show()
+        }
+    }
+
+    // On Android 10+ (API 29+), asks the user to grant background location so tracking works when app is closed
+    private fun promptBackgroundLocationIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val hasBackground = ContextCompat.checkSelfPermission(
+                requireContext(),
+                Manifest.permission.ACCESS_BACKGROUND_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!hasBackground) {
+                AlertDialog.Builder(requireContext())
+                    .setTitle(R.string.dialog_bg_location_title)
+                    .setMessage(R.string.dialog_bg_location_message)
+                    .setPositiveButton(R.string.action_allow_location) { _, _ ->
+                        backgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                    }
+                    .setNegativeButton(R.string.action_cancel, null)
+                    .show()
+            }
         }
     }
 
@@ -135,20 +183,33 @@ class LocationPickerFragment : Fragment() {
         ) == PackageManager.PERMISSION_GRANTED
         if (!hasCoarse) return
 
-        LocationServices.getFusedLocationProviderClient(requireContext())
-            .lastLocation
+        val client = LocationServices.getFusedLocationProviderClient(requireContext())
+        // 1. Immediate cached fix if available
+        client.lastLocation.addOnSuccessListener { loc ->
+            if (loc != null) {
+                updateUserCoordinates(loc.latitude, loc.longitude)
+            }
+        }
+        // 2. Active fresh GPS fix so the map centers accurately even if lastLocation was null
+        client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
             .addOnSuccessListener { loc ->
-                if (loc != null && _binding != null) {
-                    userLat = loc.latitude
-                    userLng = loc.longitude
-                    if (mapLoaded && matchedPins.isEmpty()) {
-                        binding.locationMapWebView.evaluateJavascript(
-                            "setCenter($userLat, $userLng);",
-                            null
-                        )
-                    }
+                if (loc != null) {
+                    updateUserCoordinates(loc.latitude, loc.longitude)
                 }
             }
+    }
+
+    private fun updateUserCoordinates(lat: Double, lng: Double) {
+        if (_binding == null) return
+        userLat = lat
+        userLng = lng
+        hasLiveUserLocation = true
+        if (mapLoaded) {
+            binding.locationMapWebView.evaluateJavascript(
+                "setCenter($userLat, $userLng, true);",
+                null
+            )
+        }
     }
 
     private fun performSearch() {
@@ -205,7 +266,6 @@ class LocationPickerFragment : Fragment() {
         else -> 250
     }
 
-    // Allows user to tap directly on the map to drop an additional custom pin
     inner class MapTapBridge {
         @JavascriptInterface
         fun onMapTapped(lat: Double, lng: Double) {
@@ -223,7 +283,6 @@ class LocationPickerFragment : Fragment() {
         }
     }
 
-    // Uses public Esri ArcGIS World Street Map slippy tiles (no API key or Referer block)
     private fun buildLeafletHtml(): String = """
         <!DOCTYPE html>
         <html>
@@ -241,9 +300,22 @@ class LocationPickerFragment : Fragment() {
                     maxZoom: 19,
                     attribution: 'Esri'
                 }).addTo(map);
+                var userLayer = L.layerGroup().addTo(map);
                 var layerGroup = L.layerGroup().addTo(map);
-                function setCenter(lat, lng) {
-                    map.setView([lat, lng], 14);
+                function setCenter(lat, lng, showUserDot) {
+                    userLayer.clearLayers();
+                    if (showUserDot) {
+                        L.circleMarker([lat, lng], {
+                            radius: 8,
+                            color: '#FFFFFF',
+                            weight: 2,
+                            fillColor: '#1976D2',
+                            fillOpacity: 1.0
+                        }).bindPopup('Your Current Location').addTo(userLayer);
+                    }
+                    if (layerGroup.getLayers().length === 0) {
+                        map.setView([lat, lng], 14);
+                    }
                 }
                 function renderPins(pins, radiusMeters) {
                     layerGroup.clearLayers();

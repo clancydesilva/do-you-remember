@@ -12,12 +12,14 @@ import com.example.doyouremember.data.Task
 import com.example.doyouremember.notifications.ReminderNotificationHelper
 import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofencingRequest
+import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
 
-// Registers circular geofences for all pinned locations on a task and checks immediate proximity
+// Registers active GPS tracking updates and circular geofences for all pinned locations on a task
 object LocationReminderManager {
 
-    // Registers geofences for all pins on an active task and fires immediately if already inside the radius
+    // Synchronizes active location tracking and geofences for a task and checks immediate proximity
     @SuppressLint("MissingPermission")
     fun syncLocationReminders(context: Context, task: Task) {
         val pins = task.locationPins
@@ -30,57 +32,91 @@ object LocationReminderManager {
             context,
             Manifest.permission.ACCESS_FINE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
-        if (!hasFine) return
+        val hasCoarse = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!hasFine && !hasCoarse) return
 
-        // 1. Check immediate proximity against current FusedLocationProviderClient location
-        LocationServices.getFusedLocationProviderClient(context)
-            .lastLocation
+        val fusedClient = LocationServices.getFusedLocationProviderClient(context)
+
+        // 1. Check immediate proximity against both cached and fresh GPS location
+        fusedClient.lastLocation.addOnSuccessListener { location ->
+            if (location != null) {
+                checkAndNotifyIfInsideRadius(context, task, location.latitude, location.longitude)
+            }
+        }
+        fusedClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
             .addOnSuccessListener { location ->
                 if (location != null) {
-                    val matchedPin = LocationSearchHelper.findNearestPinWithinRadius(
-                        userLat = location.latitude,
-                        userLng = location.longitude,
-                        pins = pins,
-                        radiusMeters = task.locationRadiusMeters
-                    )
-                    if (matchedPin != null) {
-                        ReminderNotificationHelper.showReminder(
-                            context = context,
-                            taskId = task.id,
-                            title = task.title,
-                            isPersistent = task.isPersistent,
-                            alertMode = task.alertMode,
-                            locationSubtitle = "Near ${matchedPin.name} (${task.locationRadiusMeters}m)"
-                        )
-                    }
+                    checkAndNotifyIfInsideRadius(context, task, location.latitude, location.longitude)
                 }
             }
 
-        // 2. Register circular Geofences for all matching pins so entering any pin's radius fires the notification
-        val geofences = pins.mapIndexed { index, pin ->
-            Geofence.Builder()
-                .setRequestId(requestId(task.id, index))
-                .setCircularRegion(pin.latitude, pin.longitude, task.locationRadiusMeters.toFloat())
-                .setExpirationDuration(Geofence.NEVER_EXPIRE)
-                .setTransitionTypes(Geofence.GEOFENCE_TRANSITION_ENTER or Geofence.GEOFENCE_TRANSITION_DWELL)
-                .setLoiteringDelay(10_000)
-                .build()
+        // 2. Register active FusedLocationProviderClient location updates delivered to LocationGeofenceReceiver
+        val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 15_000L)
+            .setMinUpdateIntervalMillis(10_000L)
+            .setMinUpdateDistanceMeters(20f)
+            .build()
+        runCatching {
+            fusedClient.requestLocationUpdates(locationRequest, locationPendingIntent(context))
         }
 
-        val request = GeofencingRequest.Builder()
-            .setInitialTrigger(GeofencingRequest.INITIAL_TRIGGER_ENTER)
-            .addGeofences(geofences)
-            .build()
+        // 3. Register circular Geofences when fine location permission is available
+        if (hasFine) {
+            val geofences = pins.mapIndexed { index, pin ->
+                Geofence.Builder()
+                    .setRequestId(requestId(task.id, index))
+                    .setCircularRegion(pin.latitude, pin.longitude, task.locationRadiusMeters.toFloat())
+                    .setExpirationDuration(Geofence.NEVER_EXPIRE)
+                    .setTransitionTypes(Geofence.GEOFENCE_TRANSITION_ENTER or Geofence.GEOFENCE_TRANSITION_DWELL)
+                    .setLoiteringDelay(10_000)
+                    .build()
+            }
 
-        LocationServices.getGeofencingClient(context)
-            .addGeofences(request, geofencePendingIntent(context))
+            val request = GeofencingRequest.Builder()
+                .setInitialTrigger(GeofencingRequest.INITIAL_TRIGGER_ENTER)
+                .addGeofences(geofences)
+                .build()
+
+            runCatching {
+                LocationServices.getGeofencingClient(context)
+                    .addGeofences(request, locationPendingIntent(context))
+            }
+        }
     }
 
-    // Removes up to 10 registered pin geofences for a completed or deleted task
+    fun checkAndNotifyIfInsideRadius(
+        context: Context,
+        task: Task,
+        userLat: Double,
+        userLng: Double
+    ) {
+        val matchedPin = LocationSearchHelper.findNearestPinWithinRadius(
+            userLat = userLat,
+            userLng = userLng,
+            pins = task.locationPins,
+            radiusMeters = task.locationRadiusMeters
+        )
+        if (matchedPin != null) {
+            ReminderNotificationHelper.showReminder(
+                context = context,
+                taskId = task.id,
+                title = task.title,
+                isPersistent = task.isPersistent,
+                alertMode = task.alertMode,
+                locationSubtitle = "Near ${matchedPin.name} (${task.locationRadiusMeters}m)"
+            )
+        }
+    }
+
+    // Removes registered pin geofences for a completed or deleted task
     fun cancelLocationReminders(context: Context, taskId: Long) {
         if (taskId <= 0L) return
         val ids = (0 until 10).map { index -> requestId(taskId, index) }
-        LocationServices.getGeofencingClient(context).removeGeofences(ids)
+        runCatching {
+            LocationServices.getGeofencingClient(context).removeGeofences(ids)
+        }
     }
 
     fun extractTaskIdFromRequestId(requestId: String): Long? {
@@ -91,7 +127,7 @@ object LocationReminderManager {
 
     private fun requestId(taskId: Long, pinIndex: Int): String = "task_${taskId}_pin_$pinIndex"
 
-    private fun geofencePendingIntent(context: Context): PendingIntent {
+    private fun locationPendingIntent(context: Context): PendingIntent {
         val intent = Intent(context, LocationGeofenceReceiver::class.java)
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE

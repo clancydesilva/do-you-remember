@@ -45,7 +45,7 @@
     <string name="action_cancel">Cancel</string>
     <string name="error_title_required">Please enter a task title</string>
 
-    <!-- Location Picker Map Screen -->
+    <!-- Location Picker Map Screen & Permission Prompts -->
     <string name="title_location_picker">Search and Pin Locations</string>
     <string name="hint_search_location">Search place or chain (e.g. Tesco, Pharmacy)...</string>
     <string name="action_search">Search</string>
@@ -59,6 +59,11 @@
     <string name="radius_500m">500m</string>
     <string name="action_use_pinned_locations">Use Pinned Locations</string>
     <string name="error_no_pins_selected">Search or tap the map to pin at least one location</string>
+    <string name="dialog_location_permission_title">Allow Location Tracking</string>
+    <string name="dialog_location_permission_message">Do You Remember needs access to your device location to center the map on your position and detect when you are near a pinned task location.</string>
+    <string name="dialog_bg_location_title">Enable Background Location Tracking</string>
+    <string name="dialog_bg_location_message">To trigger reminders automatically when you arrive near a pinned location even while the app is closed, please choose "Allow all the time" on the next screen.</string>
+    <string name="action_allow_location">Continue</string>
 
     <!-- Settings and About Screens -->
     <string name="title_settings">Time Block Settings</string>

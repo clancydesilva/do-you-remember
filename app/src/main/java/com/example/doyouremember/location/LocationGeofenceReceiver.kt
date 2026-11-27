@@ -12,7 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-// BroadcastReceiver handling both active GPS location updates and circular Geofence transitions
+// BroadcastReceiver handling both balanced-power location updates and circular Geofence transitions
 class LocationGeofenceReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -23,12 +23,18 @@ class LocationGeofenceReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val taskDao = TaskDatabase.getInstance(context).taskDao()
+                val activeLocationTasks = taskDao.getAllOnce()
+                    .filter { !it.isDone && it.locationPins.isNotEmpty() }
 
-                // 1. Handle active GPS location updates: check distance against all active tasks with pins
+                // Automatically stop location updates to save battery if no active location tasks remain
+                if (activeLocationTasks.isEmpty()) {
+                    LocationReminderManager.stopLocationUpdatesIfNoActiveTasks(context, 0)
+                    return@launch
+                }
+
+                // 1. Handle balanced-power location updates: check distance against all active tasks with pins
                 val latestLocation = locationResult?.lastLocation
                 if (latestLocation != null) {
-                    val activeLocationTasks = taskDao.getAllOnce()
-                        .filter { !it.isDone && it.locationPins.isNotEmpty() }
                     for (task in activeLocationTasks) {
                         LocationReminderManager.checkAndNotifyIfInsideRadius(
                             context = context,

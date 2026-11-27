@@ -16,10 +16,10 @@ import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 
-// Registers active GPS tracking updates and circular geofences for all pinned locations on a task
+// Manages battery-efficient cached/balanced location updates and circular geofences for pinned tasks
 object LocationReminderManager {
 
-    // Synchronizes active location tracking and geofences for a task and checks immediate proximity
+    // Synchronizes geofences and balanced-power location updates for an active task with pins
     @SuppressLint("MissingPermission")
     fun syncLocationReminders(context: Context, task: Task) {
         val pins = task.locationPins
@@ -40,23 +40,20 @@ object LocationReminderManager {
 
         val fusedClient = LocationServices.getFusedLocationProviderClient(context)
 
-        // 1. Check immediate proximity against both cached and fresh GPS location
+        // 1. Check immediate proximity using the zero-battery system cached lastLocation
         fusedClient.lastLocation.addOnSuccessListener { location ->
             if (location != null) {
                 checkAndNotifyIfInsideRadius(context, task, location.latitude, location.longitude)
             }
         }
-        fusedClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
-            .addOnSuccessListener { location ->
-                if (location != null) {
-                    checkAndNotifyIfInsideRadius(context, task, location.latitude, location.longitude)
-                }
-            }
 
-        // 2. Register active FusedLocationProviderClient location updates delivered to LocationGeofenceReceiver
-        val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 15_000L)
-            .setMinUpdateIntervalMillis(10_000L)
-            .setMinUpdateDistanceMeters(20f)
+        // 2. Register low-power balanced location updates (only triggers after >=50m movement)
+        val locationRequest = LocationRequest.Builder(
+            Priority.PRIORITY_BALANCED_POWER_ACCURACY,
+            60_000L
+        )
+            .setMinUpdateIntervalMillis(30_000L)
+            .setMinUpdateDistanceMeters(50f)
             .build()
         runCatching {
             fusedClient.requestLocationUpdates(locationRequest, locationPendingIntent(context))
@@ -116,6 +113,16 @@ object LocationReminderManager {
         val ids = (0 until 10).map { index -> requestId(taskId, index) }
         runCatching {
             LocationServices.getGeofencingClient(context).removeGeofences(ids)
+        }
+    }
+
+    // Completely stops background location updates when no active location-pinned tasks remain
+    fun stopLocationUpdatesIfNoActiveTasks(context: Context, activeLocationTasksCount: Int) {
+        if (activeLocationTasksCount <= 0) {
+            runCatching {
+                LocationServices.getFusedLocationProviderClient(context)
+                    .removeLocationUpdates(locationPendingIntent(context))
+            }
         }
     }
 

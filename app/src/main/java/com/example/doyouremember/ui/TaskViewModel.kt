@@ -42,6 +42,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
             for (task in activeTasks) {
                 syncReminderForTask(task, isExplicitSave = false)
             }
+            stopLocationTrackingIfIdle()
         }
     }
 
@@ -109,6 +110,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                 val insertedId = taskDao.insert(newTask)
                 syncReminderForTask(newTask.copy(id = insertedId), isExplicitSave = true)
             }
+            stopLocationTrackingIfIdle()
         }
     }
 
@@ -119,6 +121,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
             val updated = TaskRecurrenceHelper.applyCompletionToggle(task)
             taskDao.update(updated)
             syncReminderForTask(updated, isExplicitSave = false)
+            stopLocationTrackingIfIdle()
         }
     }
 
@@ -127,6 +130,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
             ReminderWorker.cancel(appContext, task.id)
             LocationReminderManager.cancelLocationReminders(appContext, task.id)
             taskDao.delete(task)
+            stopLocationTrackingIfIdle()
         }
     }
 
@@ -138,10 +142,17 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                 LocationReminderManager.cancelLocationReminders(appContext, task.id)
             }
             taskDao.deleteCompletedTasks()
+            stopLocationTrackingIfIdle()
         }
     }
 
     suspend fun getTaskById(taskId: Long): Task? = taskDao.getTaskById(taskId)
+
+    private suspend fun stopLocationTrackingIfIdle() {
+        val activeLocationCount = taskDao.getAllOnce()
+            .count { !it.isDone && it.locationPins.isNotEmpty() }
+        LocationReminderManager.stopLocationUpdatesIfNoActiveTasks(appContext, activeLocationCount)
+    }
 
     // Coordinates both location geofence registration and time/time-range reminders
     private fun syncReminderForTask(task: Task, isExplicitSave: Boolean) {
@@ -167,7 +178,6 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         )
         if (triggerAtMillis == null) {
             cancelWorkManagerOnly(task.id)
-            // Only show an immediate unscheduled notification if there are no location pins waiting for proximity
             if (task.isPersistent && !hasLocationPins) {
                 ReminderNotificationHelper.showReminder(
                     context = appContext,

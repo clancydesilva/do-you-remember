@@ -2,9 +2,12 @@ package com.example.doyouremember.ui
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -39,6 +42,7 @@ class LocationPickerFragment : Fragment() {
     private var currentQuery: String = ""
     private var matchedPins: MutableList<LocationPin> = mutableListOf()
     private var mapLoaded: Boolean = false
+    private var waitingForSettingsReturn: Boolean = false
 
     // Step 1 permission launcher: foreground fine and coarse location
     private val foregroundLocationLauncher =
@@ -48,13 +52,16 @@ class LocationPickerFragment : Fragment() {
             if (granted) {
                 fetchUserLocation()
                 promptBackgroundLocationIfNeeded()
+            } else {
+                // User denied permission: show final confirmation to enable or return to Task Details
+                showRejectionConfirmationDialog()
             }
         }
 
     // Step 2 permission launcher: background location ("Allow all the time") for proximity tracking
     private val backgroundLocationLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
-            // Proceed whether user chose "Allow all the time" or "While using the app"
+            // Foreground location is already granted; user may choose "Allow all the time" or "While using app"
         }
 
     override fun onCreateView(
@@ -103,6 +110,32 @@ class LocationPickerFragment : Fragment() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // If returning from the system App Settings screen, re-verify whether permission was granted
+        if (waitingForSettingsReturn) {
+            waitingForSettingsReturn = false
+            if (hasLocationPermission()) {
+                fetchUserLocation()
+                promptBackgroundLocationIfNeeded()
+            } else {
+                showRejectionConfirmationDialog()
+            }
+        }
+    }
+
+    private fun hasLocationPermission(): Boolean {
+        val hasFine = ContextCompat.checkSelfPermission(
+            requireContext(),
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val hasCoarse = ContextCompat.checkSelfPermission(
+            requireContext(),
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        return hasFine || hasCoarse
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupInteractiveMap() {
         binding.locationMapWebView.settings.apply {
@@ -129,30 +162,66 @@ class LocationPickerFragment : Fragment() {
         )
     }
 
-    // Requests foreground location permission, then prompts for background tracking permission
+    // Requests foreground location permission, or confirms rejection if declined
     private fun requestLocationPermissionsIfNeeded() {
-        val hasFine = ContextCompat.checkSelfPermission(
-            requireContext(),
-            Manifest.permission.ACCESS_FINE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
-        if (hasFine) {
+        if (hasLocationPermission()) {
             fetchUserLocation()
             promptBackgroundLocationIfNeeded()
         } else {
             AlertDialog.Builder(requireContext())
                 .setTitle(R.string.dialog_location_permission_title)
                 .setMessage(R.string.dialog_location_permission_message)
+                .setCancelable(false)
                 .setPositiveButton(R.string.action_allow_location) { _, _ ->
-                    foregroundLocationLauncher.launch(
-                        arrayOf(
-                            Manifest.permission.ACCESS_FINE_LOCATION,
-                            Manifest.permission.ACCESS_COARSE_LOCATION
-                        )
-                    )
+                    launchForegroundPermissionPrompt()
                 }
-                .setNegativeButton(R.string.action_cancel, null)
+                .setNegativeButton(R.string.action_cancel) { _, _ ->
+                    showRejectionConfirmationDialog()
+                }
                 .show()
         }
+    }
+
+    private fun launchForegroundPermissionPrompt() {
+        foregroundLocationLauncher.launch(
+            arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            )
+        )
+    }
+
+    // Warns the user that location reminders require permission; "Reject" returns to TaskEditFragment
+    private fun showRejectionConfirmationDialog() {
+        if (!isAdded) return
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.dialog_location_rejected_title)
+            .setMessage(R.string.dialog_location_rejected_message)
+            .setCancelable(false)
+            .setPositiveButton(R.string.action_enable_location) { _, _ ->
+                // If Android permits showing the runtime prompt, launch it; otherwise open App Settings
+                if (shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) ||
+                    shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_COARSE_LOCATION)
+                ) {
+                    launchForegroundPermissionPrompt()
+                } else {
+                    openAppLocationSettings()
+                }
+            }
+            .setNegativeButton(R.string.action_reject_location) { _, _ ->
+                // Final rejection: kick user back out to the normal Task Details creation screen
+                findNavController().navigateUp()
+            }
+            .show()
+    }
+
+    private fun openAppLocationSettings() {
+        waitingForSettingsReturn = true
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", requireContext().packageName, null)
+        )
+        startActivity(intent)
     }
 
     // On Android 10+ (API 29+), asks the user to grant background location so tracking works when app is closed
@@ -177,11 +246,7 @@ class LocationPickerFragment : Fragment() {
 
     @SuppressLint("MissingPermission")
     private fun fetchUserLocation() {
-        val hasCoarse = ContextCompat.checkSelfPermission(
-            requireContext(),
-            Manifest.permission.ACCESS_COARSE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
-        if (!hasCoarse) return
+        if (!hasLocationPermission()) return
 
         val client = LocationServices.getFusedLocationProviderClient(requireContext())
         // 1. Immediate cached fix if available
@@ -190,7 +255,7 @@ class LocationPickerFragment : Fragment() {
                 updateUserCoordinates(loc.latitude, loc.longitude)
             }
         }
-        // 2. Active fresh GPS fix so the map centers accurately even if lastLocation was null
+        // 2. Single one-shot high-accuracy GPS fix only while the Map Picker screen is open
         client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
             .addOnSuccessListener { loc ->
                 if (loc != null) {

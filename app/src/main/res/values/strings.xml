@@ -61,6 +61,10 @@
     <string name="error_no_pins_selected">Search or tap the map to pin at least one location</string>
     <string name="dialog_location_permission_title">Allow Location Tracking</string>
     <string name="dialog_location_permission_message">Do You Remember needs access to your device location to center the map on your position and detect when you are near a pinned task location.</string>
+    <string name="dialog_location_rejected_title">Location Permission Required</string>
+    <string name="dialog_location_rejected_message">Without accepting location tracking, location-based task reminders will not work. Are you sure you do not want to enable it?</string>
+    <string name="action_enable_location">Enable</string>
+    <string name="action_reject_location">Reject</string>
     <string name="dialog_bg_location_title">Enable Background Location Tracking</string>
     <string name="dialog_bg_location_message">To trigger reminders automatically when you arrive near a pinned location even while the app is closed, please choose "Allow all the time" on the next screen.</string>
     <string name="action_allow_location">Continue</string>

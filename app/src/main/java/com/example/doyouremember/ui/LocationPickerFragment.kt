@@ -92,7 +92,6 @@ class LocationPickerFragment : Fragment() {
         binding.locationMapWebView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
-            userAgentString = "DoYouRememberAndroidApp/1.0 (https://doyouremember.example.com)"
         }
         binding.locationMapWebView.addJavascriptInterface(MapTapBridge(), "AndroidMapBridge")
         binding.locationMapWebView.webViewClient = object : WebViewClient() {
@@ -103,7 +102,7 @@ class LocationPickerFragment : Fragment() {
             }
         }
         binding.locationMapWebView.loadDataWithBaseURL(
-            "https://doyouremember.example.com",
+            "https://arcgisonline.com",
             buildLeafletHtml(),
             "text/html",
             "UTF-8",
@@ -224,7 +223,7 @@ class LocationPickerFragment : Fragment() {
         }
     }
 
-    // Uses CartoDB Voyager CDN tiles (built on OSM data without volunteer tile server blocks)
+    // Uses public Esri ArcGIS World Street Map slippy tiles (no API key or Referer block)
     private fun buildLeafletHtml(): String = """
         <!DOCTYPE html>
         <html>
@@ -238,10 +237,9 @@ class LocationPickerFragment : Fragment() {
             <div id="map"></div>
             <script>
                 var map = L.map('map').setView([53.3498, -6.2603], 13);
-                L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-                    subdomains: 'abcd',
+                L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
                     maxZoom: 19,
-                    attribution: 'OSM & CARTO'
+                    attribution: 'Esri'
                 }).addTo(map);
                 var layerGroup = L.layerGroup().addTo(map);
                 function setCenter(lat, lng) {

@@ -11,10 +11,24 @@
     <string name="cd_toggle_task_done">Mark task completed</string>
     <string name="cd_delete_task">Delete task</string>
 
+    <!-- Grouped Task Checklist & Subtasks -->
+    <string name="title_group_task_detail">Group Checklist</string>
+    <string name="label_optional_subtasks">Optional Subtasks (e.g. Shopping List Items)</string>
+    <string name="hint_add_subtask">Add subtask item (e.g. Milk, Bread)...</string>
+    <string name="action_add_item">Add Item</string>
+    <string name="no_subtasks_added">No subtasks added (acts as a single task)</string>
+    <string name="subtask_cycle_legend">Click box once to Tick [v], click again for Hyphen [-] (not needed), click again to Untick [ ].</string>
+    <string name="group_progress_summary_format">%1$d/%2$d resolved (%3$d ticked, %4$d hyphen) — %5$s</string>
+    <string name="group_status_completed">Group Completed</string>
+    <string name="group_status_in_progress">In Progress</string>
+    <string name="action_edit_group_settings">Edit Group Schedule and Location</string>
+    <string name="cd_cycle_subtask_state">Cycle subtask between ticked, hyphen skipped, and unticked</string>
+    <string name="cd_delete_subtask">Remove subtask item</string>
+
     <!-- Add / Edit Task Screen -->
     <string name="title_task_edit">Task Details</string>
-    <string name="label_task_title">Task Title (Required)</string>
-    <string name="hint_task_title">Enter what you need to remember</string>
+    <string name="label_task_title">Task or Group Title (Required)</string>
+    <string name="hint_task_title">Enter task or group name (e.g. Dunnes Shopping List)</string>
     <string name="label_optional_date_time">Optional Date and Time</string>
     <string name="no_date_time_selected">No specific date or time set</string>
     <string name="action_pick_date">Pick Date</string>
@@ -47,7 +61,7 @@
 
     <!-- Location Picker Map Screen & Permission Prompts -->
     <string name="title_location_picker">Search and Pin Locations</string>
-    <string name="hint_search_location">Search place or chain (e.g. Tesco, Pharmacy)...</string>
+    <string name="hint_search_location">Search place or chain (e.g. Tesco, Dunnes)...</string>
     <string name="action_search">Search</string>
     <string name="location_picker_instructions">Search a place name to pin all matching locations, or tap the map to add a pin.</string>
     <string name="location_searching_status">Searching matching locations...</string>
@@ -79,5 +93,5 @@
     <string name="action_change_end_time">Change End</string>
     <string name="action_reset_defaults">Reset Default Times</string>
     <string name="about_heading">Do You Remember: To-Do List and Reminder App</string>
-    <string name="about_body">Do You Remember is a fast checklist first, with optional scheduling and location reminders layered on top.\n\n1. Simple Tasks: Type a title in the quick-add box on the main screen and tap Add. Tick the checkbox when done.\n\n2. Timed Tasks: Tap any task (or tap Add Task with Schedule Options) to pick a specific date and time.\n\n3. Location Proximity Tasks: Search a store or place name on the map to pin all matching locations and choose a 100m, 250m, or 500m trigger radius with Multiple Vibrates or Sound.\n\n4. Time-Range Tasks: Assign a task to Morning, Afternoon, Evening, or Night and customize each block in Time Block Settings.\n\n5. Recurring and Persistent Tasks: Mark daily or weekly chores so they auto-reset, or enable Persistent Notification so the reminder stays pinned until completed in-app.</string>
+    <string name="about_body">Do You Remember is a fast checklist first, with optional grouped subtasks, scheduling, and location reminders layered on top.\n\n1. Simple Tasks: Type a title in the quick-add box on the main screen and tap Add. Tick the checkbox when done.\n\n2. Grouped Tasks (e.g. Shopping Lists): Add subtasks to a group task. Tapping the group opens its items where each box cycles: Tick [v] -> Hyphen [-] (not needed) -> Untick [ ]. Once all items are ticked or hyphenated, the group completes automatically.\n\n3. Location Proximity Tasks: Search a store or place name on the map to pin all matching locations and choose a 100m, 250m, or 500m trigger radius with Multiple Vibrates or Sound.\n\n4. Timed and Time-Range Tasks: Pick an exact date/time or assign a task to Morning, Afternoon, Evening, or Night.\n\n5. Recurring and Persistent Tasks: Mark daily or weekly chores so they auto-reset, or enable Persistent Notification so the reminder stays pinned until completed in-app.</string>
 </resources>

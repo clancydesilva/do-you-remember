@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
@@ -15,6 +16,7 @@ import com.example.doyouremember.R
 import com.example.doyouremember.data.AlertMode
 import com.example.doyouremember.data.LocationPin
 import com.example.doyouremember.data.Recurrence
+import com.example.doyouremember.data.Subtask
 import com.example.doyouremember.data.TimeRange
 import com.example.doyouremember.data.TimeRangePreferences
 import com.example.doyouremember.databinding.FragmentTaskEditBinding
@@ -23,7 +25,7 @@ import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
 
-// Screen for creating or editing a task with optional date/time, location pins, time-range, recurrence, and alert mode
+// Screen for creating or editing a single or grouped task with subtasks, date/time, location, and alert mode
 class TaskEditFragment : Fragment() {
 
     private var _binding: FragmentTaskEditBinding? = null
@@ -36,6 +38,7 @@ class TaskEditFragment : Fragment() {
     private var selectedLocationQuery: String? = null
     private var selectedLocationPinsSerialized: String = ""
     private var selectedLocationRadiusMeters: Int = 250
+    private var draftSubtasks: MutableList<Subtask> = mutableListOf()
     private var loadedExistingTask: Boolean = false
 
     override fun onCreateView(
@@ -59,9 +62,13 @@ class TaskEditFragment : Fragment() {
             selectedLocationQuery = savedInstanceState.getString(KEY_LOC_QUERY)
             selectedLocationPinsSerialized = savedInstanceState.getString(KEY_LOC_PINS, "")
             selectedLocationRadiusMeters = savedInstanceState.getInt(KEY_LOC_RADIUS, 250)
+            draftSubtasks = Subtask.deserializeList(
+                savedInstanceState.getString(KEY_SUBTASKS, "")
+            ).toMutableList()
             loadedExistingTask = savedInstanceState.getBoolean(KEY_LOADED_EXISTING, false)
             updateDateTimeLabel()
             updateLocationLabel()
+            updateSubtasksDraftLabel()
         } else if (args.taskId > 0L && !loadedExistingTask) {
             loadedExistingTask = true
             lifecycleScope.launch {
@@ -72,8 +79,10 @@ class TaskEditFragment : Fragment() {
                     selectedLocationQuery = task.locationQuery
                     selectedLocationPinsSerialized = task.locationPinsSerialized
                     selectedLocationRadiusMeters = task.locationRadiusMeters
+                    draftSubtasks = task.subtasks.toMutableList()
                     updateDateTimeLabel()
                     updateLocationLabel()
+                    updateSubtasksDraftLabel()
                     selectTimeRangeRadio(task.timeRange)
                     selectRecurrenceRadio(task.recurrence)
                     selectAlertModeRadio(task.alertMode)
@@ -96,6 +105,21 @@ class TaskEditFragment : Fragment() {
                 }
             }
 
+        // Subtask draft controls for building grouped tasks such as a Shopping List
+        binding.addSubtaskDraftButton.setOnClickListener { appendDraftSubtask() }
+        binding.newSubtaskInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                appendDraftSubtask()
+                true
+            } else {
+                false
+            }
+        }
+        binding.clearSubtasksDraftButton.setOnClickListener {
+            draftSubtasks.clear()
+            updateSubtasksDraftLabel()
+        }
+
         binding.pickDateButton.setOnClickListener { showDatePicker() }
         binding.pickTimeButton.setOnClickListener { showTimePicker() }
         binding.clearDateTimeButton.setOnClickListener {
@@ -116,6 +140,25 @@ class TaskEditFragment : Fragment() {
 
         binding.saveTaskButton.setOnClickListener { saveAndReturn() }
         binding.cancelTaskButton.setOnClickListener { findNavController().navigateUp() }
+    }
+
+    private fun appendDraftSubtask() {
+        val itemTitle = binding.newSubtaskInput.text.toString().trim()
+        if (itemTitle.isNotEmpty()) {
+            draftSubtasks.add(Subtask(title = itemTitle))
+            binding.newSubtaskInput.text?.clear()
+            updateSubtasksDraftLabel()
+        }
+    }
+
+    private fun updateSubtasksDraftLabel() {
+        binding.draftSubtasksListText.text = if (draftSubtasks.isEmpty()) {
+            getString(R.string.no_subtasks_added)
+        } else {
+            draftSubtasks.mapIndexed { index, item ->
+                "${index + 1}. ${item.state.symbol} ${item.title}"
+            }.joinToString("\n")
+        }
     }
 
     private fun bindTimeRangeWindowLabels() {
@@ -199,6 +242,11 @@ class TaskEditFragment : Fragment() {
             binding.editTaskTitle.error = getString(R.string.error_title_required)
             return
         }
+        // Also capture any typed subtask text that the user hadn't pressed "Add Item" on yet
+        val pendingSubtask = binding.newSubtaskInput.text.toString().trim()
+        if (pendingSubtask.isNotEmpty()) {
+            draftSubtasks.add(Subtask(title = pendingSubtask))
+        }
         viewModel.saveTask(
             existingId = args.taskId,
             rawTitle = title,
@@ -209,7 +257,8 @@ class TaskEditFragment : Fragment() {
             locationQuery = selectedLocationQuery,
             locationPinsSerialized = selectedLocationPinsSerialized,
             locationRadiusMeters = selectedLocationRadiusMeters,
-            alertMode = readSelectedAlertMode()
+            alertMode = readSelectedAlertMode(),
+            subtasksSerialized = Subtask.serializeList(draftSubtasks)
         )
         findNavController().navigateUp()
     }
@@ -271,6 +320,7 @@ class TaskEditFragment : Fragment() {
         outState.putString(KEY_LOC_QUERY, selectedLocationQuery)
         outState.putString(KEY_LOC_PINS, selectedLocationPinsSerialized)
         outState.putInt(KEY_LOC_RADIUS, selectedLocationRadiusMeters)
+        outState.putString(KEY_SUBTASKS, Subtask.serializeList(draftSubtasks))
         outState.putBoolean(KEY_LOADED_EXISTING, loadedExistingTask)
     }
 
@@ -284,6 +334,7 @@ class TaskEditFragment : Fragment() {
         private const val KEY_LOC_QUERY = "key_loc_query"
         private const val KEY_LOC_PINS = "key_loc_pins"
         private const val KEY_LOC_RADIUS = "key_loc_radius"
+        private const val KEY_SUBTASKS = "key_subtasks"
         private const val KEY_LOADED_EXISTING = "key_loaded_existing"
     }
 }

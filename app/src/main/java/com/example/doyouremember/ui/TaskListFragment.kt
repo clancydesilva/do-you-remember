@@ -22,15 +22,12 @@ import com.example.doyouremember.notifications.ReminderNotificationHelper
 class TaskListFragment : Fragment() {
 
     private var _binding: FragmentTaskListBinding? = null
-    // Valid only between onCreateView and onDestroyView
     private val binding get() = _binding!!
 
     private val viewModel: TaskViewModel by activityViewModels()
 
-    // Launcher requesting POST_NOTIFICATIONS runtime permission on Android 13+
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
-            // App continues working normally as a checklist even if notifications are declined
         }
 
     override fun onCreateView(
@@ -45,17 +42,22 @@ class TaskListFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        // Ensure notification channel exists and prompt for notification permission on Android 13+
         ReminderNotificationHelper.ensureChannel(requireContext())
         requestNotificationPermissionIfNeeded()
 
-        // Initialize RecyclerView with ListAdapter and vertical LinearLayoutManager
+        // Tapping a grouped task (with subtasks) opens the group checklist; tapping a single task opens edit
         val adapter = TaskAdapter(
             onToggleDone = { task -> viewModel.toggleTaskDone(task) },
             onItemClick = { task ->
-                val action = TaskListFragmentDirections
-                    .actionTaskListFragmentToTaskEditFragment(task.id)
-                findNavController().navigate(action)
+                if (task.subtasks.isNotEmpty()) {
+                    val action = TaskListFragmentDirections
+                        .actionTaskListFragmentToGroupTaskDetailFragment(task.id)
+                    findNavController().navigate(action)
+                } else {
+                    val action = TaskListFragmentDirections
+                        .actionTaskListFragmentToTaskEditFragment(task.id)
+                    findNavController().navigate(action)
+                }
             },
             onDeleteClick = { task -> viewModel.deleteTask(task) }
         )
@@ -66,7 +68,6 @@ class TaskListFragment : Fragment() {
         )
         binding.taskRecyclerView.adapter = adapter
 
-        // Fast-add task via button tap or keyboard Done action
         binding.quickAddButton.setOnClickListener { submitQuickTask() }
         binding.quickAddEditText.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) {
@@ -77,19 +78,16 @@ class TaskListFragment : Fragment() {
             }
         }
 
-        // Open detailed Add/Edit screen for optional scheduling
         binding.openAddDetailsButton.setOnClickListener {
             val action = TaskListFragmentDirections
                 .actionTaskListFragmentToTaskEditFragment(-1L)
             findNavController().navigate(action)
         }
 
-        // Clear all completed tasks in a single tap
         binding.clearCompletedButton.setOnClickListener {
             viewModel.clearCompletedTasks()
         }
 
-        // Observe LiveData streams from the ViewModel
         viewModel.tasks.observe(viewLifecycleOwner) { tasks ->
             adapter.submitList(tasks)
             binding.emptyStateText.visibility = if (tasks.isEmpty()) View.VISIBLE else View.GONE
@@ -104,7 +102,6 @@ class TaskListFragment : Fragment() {
         }
     }
 
-    // Reads quick-add text, delegates insertion to ViewModel, and clears input
     private fun submitQuickTask() {
         val text = binding.quickAddEditText.text.toString()
         if (text.isNotBlank()) {
@@ -113,7 +110,6 @@ class TaskListFragment : Fragment() {
         }
     }
 
-    // Requests POST_NOTIFICATIONS permission once on Android 13 (API 33) and newer
     private fun requestNotificationPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(
@@ -127,7 +123,6 @@ class TaskListFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
-        // Clear binding reference to prevent view hierarchy memory leaks
         _binding = null
     }
 }

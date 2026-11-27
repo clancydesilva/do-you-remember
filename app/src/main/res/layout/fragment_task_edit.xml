@@ -10,7 +10,7 @@
         android:layout_height="wrap_content"
         android:padding="16dp">
 
-        <!-- Required Task Title Section -->
+        <!-- Required Task or Group Title Section -->
         <TextView
             android:id="@+id/labelTaskTitle"
             android:layout_width="0dp"
@@ -38,6 +38,69 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@+id/labelTaskTitle" />
 
+        <!-- Optional Subtasks / Group Checklist Items Section -->
+        <TextView
+            android:id="@+id/labelSubtasks"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/label_optional_subtasks"
+            android:textColor="@color/text_primary"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/editTaskTitle" />
+
+        <EditText
+            android:id="@+id/newSubtaskInput"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginEnd="8dp"
+            android:hint="@string/hint_add_subtask"
+            android:imeOptions="actionDone"
+            android:importantForAutofill="no"
+            android:inputType="textCapSentences"
+            android:minHeight="48dp"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_secondary"
+            app:layout_constraintEnd_toStartOf="@+id/addSubtaskDraftButton"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/labelSubtasks" />
+
+        <Button
+            android:id="@+id/addSubtaskDraftButton"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/action_add_item"
+            app:layout_constraintBaseline_toBaselineOf="@+id/newSubtaskInput"
+            app:layout_constraintEnd_toEndOf="parent" />
+
+        <TextView
+            android:id="@+id/draftSubtasksListText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/no_subtasks_added"
+            android:textColor="@color/text_secondary"
+            android:textSize="14sp"
+            app:layout_constraintEnd_toStartOf="@+id/clearSubtasksDraftButton"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/newSubtaskInput" />
+
+        <Button
+            android:id="@+id/clearSubtasksDraftButton"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/action_clear_date_time"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/newSubtaskInput" />
+
         <!-- Optional Specific Date and Time Section -->
         <TextView
             android:id="@+id/labelDateTime"
@@ -50,7 +113,7 @@
             android:textStyle="bold"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/editTaskTitle" />
+            app:layout_constraintTop_toBottomOf="@+id/draftSubtasksListText" />
 
         <TextView
             android:id="@+id/selectedDateTimeText"

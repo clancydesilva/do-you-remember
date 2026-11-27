@@ -58,9 +58,14 @@ class TaskAdapter(
             binding.deleteButton.setOnClickListener { onDeleteClick(task) }
         }
 
-        // Builds a readable subtitle from optional date, location pins, time window, recurrence, alert mode, and persistence
+        // Builds a readable subtitle including subtask count, date, location pins, time window, recurrence, and persistence
         private fun formatScheduleSummary(task: Task): String {
             val parts = mutableListOf<String>()
+            val subtasks = task.subtasks
+            if (subtasks.isNotEmpty()) {
+                val resolvedCount = subtasks.count { it.state.isResolved }
+                parts.add("$resolvedCount/${subtasks.size} items")
+            }
             task.dueAtMillis?.let { millis ->
                 val formatter = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
                 parts.add(formatter.format(Date(millis)))

@@ -13,6 +13,22 @@
         <action
             android:id="@+id/action_taskListFragment_to_taskEditFragment"
             app:destination="@id/taskEditFragment" />
+        <action
+            android:id="@+id/action_taskListFragment_to_groupTaskDetailFragment"
+            app:destination="@id/groupTaskDetailFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/groupTaskDetailFragment"
+        android:name="com.example.doyouremember.ui.GroupTaskDetailFragment"
+        android:label="@string/title_group_task_detail"
+        tools:layout="@layout/fragment_group_task_detail">
+        <argument
+            android:name="taskId"
+            app:argType="long" />
+        <action
+            android:id="@+id/action_groupTaskDetailFragment_to_taskEditFragment"
+            app:destination="@id/taskEditFragment" />
     </fragment>
 
     <fragment

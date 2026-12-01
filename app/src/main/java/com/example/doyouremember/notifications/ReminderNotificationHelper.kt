@@ -8,11 +8,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -20,58 +18,127 @@ import com.example.doyouremember.MainActivity
 import com.example.doyouremember.R
 import com.example.doyouremember.data.AlertMode
 
-// Re-posts a persistent notification immediately if the user swipes it away before completing the task
+// Re-posts a persistent notification silently if the user swipes it away before completing the task
 class PersistentDismissReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val taskId = intent.getLongExtra(ReminderNotificationHelper.EXTRA_TASK_ID, -1L)
         val title = intent.getStringExtra(ReminderNotificationHelper.EXTRA_TASK_TITLE) ?: return
         if (taskId > 0L) {
-            // Re-post silently without repeating the initial sound or multi-vibrate burst
             ReminderNotificationHelper.showReminder(
                 context = context,
                 taskId = taskId,
                 title = title,
                 isPersistent = true,
-                alertMode = AlertMode.DEFAULT
+                alertMode = AlertMode.DEFAULT,
+                isSilentRepost = true
             )
         }
     }
 }
 
-// Helper creating the notification channel, posting reminders, and executing multi-vibrate or sound alerts
+// Helper creating notification channels with looped multi-vibrate patterns and posting/clearing reminders
 object ReminderNotificationHelper {
 
-    const val CHANNEL_ID = "task_reminders"
+    const val CHANNEL_STANDARD_ID = "task_reminders"
+    const val CHANNEL_VIBRATE_MULTI_ID = "task_reminders_vibrate_loop_v2"
+    const val CHANNEL_SOUND_ID = "task_reminders_sound_v2"
+    const val CHANNEL_SOUND_VIBRATE_ID = "task_reminders_sound_vibrate_loop_v2"
+    const val CHANNEL_SILENT_REPOST_ID = "task_reminders_silent_repost_v2"
+
     const val EXTRA_TASK_ID = "extra_task_id"
     const val EXTRA_TASK_TITLE = "extra_task_title"
 
-    // 3-pulse vibration waveform pattern: wait 0ms, vibrate 400ms, pause 200ms, vibrate 400ms, pause 200ms, vibrate 400ms
-    private val MULTI_VIBRATE_PATTERN = longArrayOf(0L, 400L, 200L, 400L, 200L, 400L)
+    // Reuses native notification vibration looped 4 times (450ms vibrate / 250ms pause x 4)
+    private val LOOPED_VIBRATE_PATTERN = longArrayOf(
+        0L, 450L, 250L, 450L, 250L, 450L, 250L, 450L
+    )
 
-    // Registers the notification channel on Android 8.0 (API 26) and higher
+    // Registers dedicated channels so Android executes multi-pulse vibration and sound natively even in background
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
+            val manager = context.getSystemService(NotificationManager::class.java)
+            val defaultSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            val audioAttrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+
+            val standardChannel = NotificationChannel(
+                CHANNEL_STANDARD_ID,
                 "Task Reminders",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Reminders for scheduled and location tasks"
+                description = "Standard reminders for scheduled tasks"
                 setShowBadge(false)
             }
-            val manager = context.getSystemService(NotificationManager::class.java)
-            manager.createNotificationChannel(channel)
+
+            // Looped vibration-only channel (silent audio, 4 vibration pulses)
+            val vibrateLoopChannel = NotificationChannel(
+                CHANNEL_VIBRATE_MULTI_ID,
+                "Task Reminders (Multiple Vibrates)",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Looped multi-pulse vibration reminders"
+                enableVibration(true)
+                vibrationPattern = LOOPED_VIBRATE_PATTERN
+                setSound(null, null)
+                setShowBadge(false)
+            }
+
+            // Sound-only channel (default tone, no vibration)
+            val soundChannel = NotificationChannel(
+                CHANNEL_SOUND_ID,
+                "Task Reminders (Sound)",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Sound-only task reminders"
+                enableVibration(false)
+                setSound(defaultSound, audioAttrs)
+                setShowBadge(false)
+            }
+
+            // Sound + looped 4-pulse vibration channel
+            val soundAndVibrateChannel = NotificationChannel(
+                CHANNEL_SOUND_VIBRATE_ID,
+                "Task Reminders (Sound + Multiple Vibrates)",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Sound and looped multi-pulse vibration reminders"
+                enableVibration(true)
+                vibrationPattern = LOOPED_VIBRATE_PATTERN
+                setSound(defaultSound, audioAttrs)
+                setShowBadge(false)
+            }
+
+            // Silent channel used only when re-posting a swiped persistent notification
+            val silentRepostChannel = NotificationChannel(
+                CHANNEL_SILENT_REPOST_ID,
+                "Persistent Task Reminders (Pinned)",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Keeps persistent task notifications pinned without re-vibrating"
+                enableVibration(false)
+                setSound(null, null)
+                setShowBadge(false)
+            }
+
+            manager.createNotificationChannel(standardChannel)
+            manager.createNotificationChannel(vibrateLoopChannel)
+            manager.createNotificationChannel(soundChannel)
+            manager.createNotificationChannel(soundAndVibrateChannel)
+            manager.createNotificationChannel(silentRepostChannel)
         }
     }
 
-    // Builds and posts a notification and plays the user's selected multiple-vibrate or sound alert
+    // Builds and posts a notification using the matching channel so native notification vibration loops reliably
     fun showReminder(
         context: Context,
         taskId: Long,
         title: String,
         isPersistent: Boolean = false,
         alertMode: AlertMode = AlertMode.DEFAULT,
-        locationSubtitle: String? = null
+        locationSubtitle: String? = null,
+        isSilentRepost: Boolean = false
     ) {
         ensureChannel(context)
 
@@ -91,15 +158,36 @@ object ReminderNotificationHelper {
             else -> context.getString(R.string.app_name)
         }
 
-        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+        // Location triggers default to looped vibration + sound unless user picked a specific alert mode
+        val effectiveAlertMode = if (!locationSubtitle.isNullOrBlank() && alertMode == AlertMode.DEFAULT) {
+            AlertMode.SOUND_AND_VIBRATE
+        } else {
+            alertMode
+        }
+
+        val channelId = when {
+            isSilentRepost -> CHANNEL_SILENT_REPOST_ID
+            effectiveAlertMode == AlertMode.VIBRATE_MULTIPLE -> CHANNEL_VIBRATE_MULTI_ID
+            effectiveAlertMode == AlertMode.SOUND -> CHANNEL_SOUND_ID
+            effectiveAlertMode == AlertMode.SOUND_AND_VIBRATE -> CHANNEL_SOUND_VIBRATE_ID
+            else -> CHANNEL_STANDARD_ID
+        }
+
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(subtitle)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setPriority(if (isSilentRepost) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
             .setOngoing(isPersistent)
-            .setOnlyAlertOnce(true)
+            .setOnlyAlertOnce(isSilentRepost)
             .setAutoCancel(!isPersistent)
             .setContentIntent(contentPendingIntent)
+
+        if (!isSilentRepost &&
+            (effectiveAlertMode == AlertMode.VIBRATE_MULTIPLE || effectiveAlertMode == AlertMode.SOUND_AND_VIBRATE)
+        ) {
+            builder.setVibrate(LOOPED_VIBRATE_PATTERN)
+        }
 
         if (isPersistent) {
             val dismissIntent = Intent(context, PersistentDismissReceiver::class.java).apply {
@@ -123,39 +211,6 @@ object ReminderNotificationHelper {
 
         if (hasPermission) {
             NotificationManagerCompat.from(context).notify(taskId.toInt(), builder.build())
-            playCustomAlertMode(context, alertMode)
-        }
-    }
-
-    // Plays the user's selected multi-vibrate burst and/or notification tone
-    private fun playCustomAlertMode(context: Context, alertMode: AlertMode) {
-        if (alertMode == AlertMode.VIBRATE_MULTIPLE || alertMode == AlertMode.SOUND_AND_VIBRATE) {
-            triggerMultiVibrate(context)
-        }
-        if (alertMode == AlertMode.SOUND || alertMode == AlertMode.SOUND_AND_VIBRATE) {
-            runCatching {
-                val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                RingtoneManager.getRingtone(context, uri)?.play()
-            }
-        }
-    }
-
-    @Suppress("DEPRECATION")
-    private fun triggerMultiVibrate(context: Context) {
-        runCatching {
-            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val manager = context.getSystemService(VibratorManager::class.java)
-                manager?.defaultVibrator
-            } else {
-                context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-            }
-            if (vibrator?.hasVibrator() == true) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    vibrator.vibrate(VibrationEffect.createWaveform(MULTI_VIBRATE_PATTERN, -1))
-                } else {
-                    vibrator.vibrate(MULTI_VIBRATE_PATTERN, -1)
-                }
-            }
         }
     }
 

@@ -17,12 +17,9 @@ import com.example.doyouremember.data.AlertMode
 import com.example.doyouremember.data.LocationPin
 import com.example.doyouremember.data.Recurrence
 import com.example.doyouremember.data.Subtask
-import com.example.doyouremember.data.Task
 import com.example.doyouremember.data.TimeRange
 import com.example.doyouremember.data.TimeRangePreferences
 import com.example.doyouremember.databinding.FragmentTaskEditBinding
-import com.example.doyouremember.location.LocationReminderManager
-import com.example.doyouremember.notifications.ReminderNotificationHelper
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Calendar
@@ -141,40 +138,8 @@ class TaskEditFragment : Fragment() {
             updateLocationLabel()
         }
 
-        binding.simulateProximityPingButton.setOnClickListener { simulateProximityPing() }
         binding.saveTaskButton.setOnClickListener { saveAndReturn() }
         binding.cancelTaskButton.setOnClickListener { findNavController().navigateUp() }
-    }
-
-    // Simulates being at a pinned coordinate so LocationReminderManager triggers the exact arrival alert
-    private fun simulateProximityPing() {
-        val currentPins = LocationPin.deserializeList(selectedLocationPinsSerialized)
-        val activePins = currentPins.ifEmpty {
-            listOf(LocationPin(name = selectedLocationQuery ?: "Simulated Pin", latitude = 53.3498, longitude = -6.2603))
-        }
-        val targetPin = activePins.first()
-        val taskId = if (args.taskId > 0L) args.taskId else SIMULATED_PING_TASK_ID
-        val title = binding.editTaskTitle.text.toString().trim().ifEmpty { "Proximity Test Task" }
-
-        // Clear any existing notification with this ID first so repeated taps re-trigger full vibration
-        ReminderNotificationHelper.cancelNotification(requireContext(), taskId)
-
-        val simulatedTask = Task(
-            id = taskId,
-            title = title,
-            isPersistent = args.taskId > 0L && binding.persistentNotificationCheckBox.isChecked,
-            locationQuery = selectedLocationQuery ?: targetPin.name,
-            locationPinsSerialized = LocationPin.serializeList(activePins),
-            locationRadiusMeters = selectedLocationRadiusMeters,
-            alertModeName = readSelectedAlertMode().name
-        )
-
-        LocationReminderManager.checkAndNotifyIfInsideRadius(
-            context = requireContext(),
-            task = simulatedTask,
-            userLat = targetPin.latitude,
-            userLng = targetPin.longitude
-        )
     }
 
     private fun appendDraftSubtask() {
@@ -371,6 +336,5 @@ class TaskEditFragment : Fragment() {
         private const val KEY_LOC_RADIUS = "key_loc_radius"
         private const val KEY_SUBTASKS = "key_subtasks"
         private const val KEY_LOADED_EXISTING = "key_loaded_existing"
-        private const val SIMULATED_PING_TASK_ID = 999_999L
     }
 }

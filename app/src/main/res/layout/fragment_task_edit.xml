@@ -388,6 +388,19 @@
                 android:textColor="@color/text_primary" />
         </RadioGroup>
 
+        <!-- Simulates arriving inside the pinned location radius to test alert vibration/sound -->
+        <Button
+            android:id="@+id/simulateProximityPingButton"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:minHeight="48dp"
+            android:text="@string/action_simulate_proximity_ping"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/alertModeRadioGroup" />
+
         <!-- Optional Persistent Notification Section -->
         <CheckBox
             android:id="@+id/persistentNotificationCheckBox"
@@ -399,7 +412,7 @@
             android:textColor="@color/text_primary"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/alertModeRadioGroup" />
+            app:layout_constraintTop_toBottomOf="@+id/simulateProximityPingButton" />
 
         <!-- Action Buttons -->
         <Button

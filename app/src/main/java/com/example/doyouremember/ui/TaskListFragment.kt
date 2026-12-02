@@ -18,7 +18,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.doyouremember.databinding.FragmentTaskListBinding
 import com.example.doyouremember.notifications.ReminderNotificationHelper
 
-// Primary screen displaying the fast-add bar and the RecyclerView checklist
+// Primary general checklist screen with a minimal fast-add row
 class TaskListFragment : Fragment() {
 
     private var _binding: FragmentTaskListBinding? = null
@@ -45,7 +45,6 @@ class TaskListFragment : Fragment() {
         ReminderNotificationHelper.ensureChannel(requireContext())
         requestNotificationPermissionIfNeeded()
 
-        // Tapping a grouped task (with subtasks) opens the group checklist; tapping a single task opens edit
         val adapter = TaskAdapter(
             onToggleDone = { task -> viewModel.toggleTaskDone(task) },
             onItemClick = { task ->
@@ -91,10 +90,6 @@ class TaskListFragment : Fragment() {
         viewModel.tasks.observe(viewLifecycleOwner) { tasks ->
             adapter.submitList(tasks)
             binding.emptyStateText.visibility = if (tasks.isEmpty()) View.VISIBLE else View.GONE
-        }
-
-        viewModel.remainingCountText.observe(viewLifecycleOwner) { countText ->
-            binding.remainingTasksText.text = countText
         }
 
         viewModel.hasCompletedTasks.observe(viewLifecycleOwner) { hasCompleted ->

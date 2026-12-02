@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item
+        android:id="@+id/taskListFragment"
+        android:icon="@drawable/ic_tab_list"
+        android:title="@string/tab_list" />
+
+    <item
+        android:id="@+id/calendarFragment"
+        android:icon="@drawable/ic_tab_calendar"
+        android:title="@string/tab_calendar" />
+
+</menu>

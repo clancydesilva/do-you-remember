@@ -3,43 +3,58 @@ package com.example.doyouremember
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
+import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.navigation.NavController
 import androidx.navigation.fragment.NavHostFragment
+import androidx.navigation.ui.AppBarConfiguration
+import androidx.navigation.ui.navigateUp
 import androidx.navigation.ui.onNavDestinationSelected
 import androidx.navigation.ui.setupActionBarWithNavController
+import androidx.navigation.ui.setupWithNavController
 import com.example.doyouremember.databinding.ActivityMainBinding
 
-// Main entry point Activity hosting the primary navigation container and options menu
+// Main entry point Activity hosting the navigation graph, bottom tabs, and options menu
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
+    private lateinit var appBarConfig: AppBarConfiguration
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Inflate view binding layout
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        // Set up action bar with Navigation controller
-        setupActionBarWithNavController(findNavController())
+        val navController = findNavController()
+        // Treat both List and Calendar as top-level tab destinations without an Up arrow
+        val topDestinations = setOf(R.id.taskListFragment, R.id.calendarFragment)
+        appBarConfig = AppBarConfiguration(topDestinations)
+
+        setupActionBarWithNavController(navController, appBarConfig)
+        binding.bottomNav.setupWithNavController(navController)
+
+        // Show bottom tabs only on the primary List and Calendar screens
+        navController.addOnDestinationChangedListener { _, destination, _ ->
+            binding.bottomNav.visibility = if (destination.id in topDestinations) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
+        }
     }
 
-    // Inflates top action bar menu with Settings and About destinations
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.menu_main, menu)
         return true
     }
 
-    // Delegates menu item clicks to NavigationUI when IDs match nav_graph destinations
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return item.onNavDestinationSelected(findNavController()) ||
             super.onOptionsItemSelected(item)
     }
 
-    // Support up button navigation in the action bar
     override fun onSupportNavigateUp(): Boolean {
-        return findNavController().navigateUp() || super.onSupportNavigateUp()
+        return findNavController().navigateUp(appBarConfig) || super.onSupportNavigateUp()
     }
 
     private fun findNavController(): NavController {

@@ -59,4 +59,11 @@ class LocationPinSerializationTest {
         )
         assertNull(farMatch)
     }
+
+    @Test
+    fun formatEircodeNormalizesValidCodesAndIgnoresRegularQueries() {
+        assertEquals("D02 X285, Ireland", LocationSearchHelper.formatEircodeIfApplicable("d02x285"))
+        assertEquals("D6W AB12, Ireland", LocationSearchHelper.formatEircodeIfApplicable("D6W AB12"))
+        assertNull(LocationSearchHelper.formatEircodeIfApplicable("Dunnes Stores"))
+    }
 }

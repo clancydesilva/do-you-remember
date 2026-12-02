@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Interactive map screen that requests location tracking permissions, searches places, and pins all matches
+// Interactive map screen supporting street addresses, Eircodes, multi-pin store searches, and tap-to-pin
 class LocationPickerFragment : Fragment() {
 
     private var _binding: FragmentLocationPickerBinding? = null
@@ -38,13 +38,14 @@ class LocationPickerFragment : Fragment() {
 
     private var userLat: Double = 53.3498
     private var userLng: Double = -6.2603
+    private var mapCenterLat: Double = 53.3498
+    private var mapCenterLng: Double = -6.2603
     private var hasLiveUserLocation: Boolean = false
     private var currentQuery: String = ""
     private var matchedPins: MutableList<LocationPin> = mutableListOf()
     private var mapLoaded: Boolean = false
     private var waitingForSettingsReturn: Boolean = false
 
-    // Step 1 permission launcher: foreground fine and coarse location
     private val foregroundLocationLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
             val granted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
@@ -53,15 +54,12 @@ class LocationPickerFragment : Fragment() {
                 fetchUserLocation()
                 promptBackgroundLocationIfNeeded()
             } else {
-                // User denied permission: show final confirmation to enable or return to Task Details
                 showRejectionConfirmationDialog()
             }
         }
 
-    // Step 2 permission launcher: background location ("Allow all the time") for proximity tracking
     private val backgroundLocationLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
-            // Foreground location is already granted; user may choose "Allow all the time" or "While using app"
         }
 
     override fun onCreateView(
@@ -99,7 +97,9 @@ class LocationPickerFragment : Fragment() {
                 return@setOnClickListener
             }
             val savedState = findNavController().previousBackStackEntry?.savedStateHandle
-            savedState?.set(RESULT_LOCATION_QUERY, currentQuery.ifBlank { matchedPins.first().name })
+            val summaryLabel = matchedPins.first().name.takeIf { it.isNotBlank() }
+                ?: currentQuery.ifBlank { "Location" }
+            savedState?.set(RESULT_LOCATION_QUERY, currentQuery.ifBlank { summaryLabel })
             savedState?.set(RESULT_LOCATION_PINS, LocationPin.serializeList(matchedPins))
             savedState?.set(RESULT_LOCATION_RADIUS, readSelectedRadiusMeters())
             findNavController().navigateUp()
@@ -112,7 +112,6 @@ class LocationPickerFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        // If returning from the system App Settings screen, re-verify whether permission was granted
         if (waitingForSettingsReturn) {
             waitingForSettingsReturn = false
             if (hasLocationPermission()) {
@@ -162,7 +161,6 @@ class LocationPickerFragment : Fragment() {
         )
     }
 
-    // Requests foreground location permission, or confirms rejection if declined
     private fun requestLocationPermissionsIfNeeded() {
         if (hasLocationPermission()) {
             fetchUserLocation()
@@ -191,7 +189,6 @@ class LocationPickerFragment : Fragment() {
         )
     }
 
-    // Warns the user that location reminders require permission; "Reject" returns to TaskEditFragment
     private fun showRejectionConfirmationDialog() {
         if (!isAdded) return
         AlertDialog.Builder(requireContext())
@@ -199,7 +196,6 @@ class LocationPickerFragment : Fragment() {
             .setMessage(R.string.dialog_location_rejected_message)
             .setCancelable(false)
             .setPositiveButton(R.string.action_enable_location) { _, _ ->
-                // If Android permits showing the runtime prompt, launch it; otherwise open App Settings
                 if (shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) ||
                     shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_COARSE_LOCATION)
                 ) {
@@ -209,7 +205,6 @@ class LocationPickerFragment : Fragment() {
                 }
             }
             .setNegativeButton(R.string.action_reject_location) { _, _ ->
-                // Final rejection: kick user back out to the normal Task Details creation screen
                 findNavController().navigateUp()
             }
             .show()
@@ -224,7 +219,6 @@ class LocationPickerFragment : Fragment() {
         startActivity(intent)
     }
 
-    // On Android 10+ (API 29+), asks the user to grant background location so tracking works when app is closed
     private fun promptBackgroundLocationIfNeeded() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val hasBackground = ContextCompat.checkSelfPermission(
@@ -249,13 +243,11 @@ class LocationPickerFragment : Fragment() {
         if (!hasLocationPermission()) return
 
         val client = LocationServices.getFusedLocationProviderClient(requireContext())
-        // 1. Immediate cached fix if available
         client.lastLocation.addOnSuccessListener { loc ->
             if (loc != null) {
                 updateUserCoordinates(loc.latitude, loc.longitude)
             }
         }
-        // 2. Single one-shot high-accuracy GPS fix only while the Map Picker screen is open
         client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
             .addOnSuccessListener { loc ->
                 if (loc != null) {
@@ -268,6 +260,10 @@ class LocationPickerFragment : Fragment() {
         if (_binding == null) return
         userLat = lat
         userLng = lng
+        if (!hasLiveUserLocation) {
+            mapCenterLat = lat
+            mapCenterLng = lng
+        }
         hasLiveUserLocation = true
         if (mapLoaded) {
             binding.locationMapWebView.evaluateJavascript(
@@ -281,14 +277,15 @@ class LocationPickerFragment : Fragment() {
         val query = binding.locationSearchEditText.text.toString().trim()
         if (query.isEmpty()) return
         currentQuery = query
+        binding.locationMatchStatusText.visibility = View.VISIBLE
         binding.locationMatchStatusText.text = getString(R.string.location_searching_status)
 
         lifecycleScope.launch {
             val results = LocationSearchHelper.searchMatchingLocations(
                 context = requireContext(),
                 rawQuery = query,
-                centerLat = userLat,
-                centerLng = userLng
+                centerLat = mapCenterLat,
+                centerLng = mapCenterLng
             )
             if (_binding == null) return@launch
             matchedPins.clear()
@@ -296,11 +293,12 @@ class LocationPickerFragment : Fragment() {
             if (matchedPins.isEmpty()) {
                 binding.locationMatchStatusText.text = getString(R.string.location_no_matches_found)
             } else {
-                binding.locationMatchStatusText.text = getString(
-                    R.string.location_matches_pinned_format,
-                    matchedPins.size,
-                    query
-                )
+                val preview = if (matchedPins.size == 1) {
+                    matchedPins.first().name
+                } else {
+                    getString(R.string.location_matches_pinned_format, matchedPins.size)
+                }
+                binding.locationMatchStatusText.text = preview
             }
             renderPinsOnMap()
         }
@@ -336,15 +334,21 @@ class LocationPickerFragment : Fragment() {
         fun onMapTapped(lat: Double, lng: Double) {
             activity?.runOnUiThread {
                 if (_binding == null) return@runOnUiThread
-                val label = currentQuery.ifBlank { "Pinned Location" }
+                val label = currentQuery.ifBlank { "Pin" }
                 matchedPins.add(LocationPin(name = label, latitude = lat, longitude = lng))
+                binding.locationMatchStatusText.visibility = View.VISIBLE
                 binding.locationMatchStatusText.text = getString(
                     R.string.location_matches_pinned_format,
-                    matchedPins.size,
-                    label
+                    matchedPins.size
                 )
                 renderPinsOnMap()
             }
+        }
+
+        @JavascriptInterface
+        fun onMapMoved(lat: Double, lng: Double) {
+            mapCenterLat = lat
+            mapCenterLng = lng
         }
     }
 
@@ -376,7 +380,7 @@ class LocationPickerFragment : Fragment() {
                             weight: 2,
                             fillColor: '#1976D2',
                             fillOpacity: 1.0
-                        }).bindPopup('Your Current Location').addTo(userLayer);
+                        }).addTo(userLayer);
                     }
                     if (layerGroup.getLayers().length === 0) {
                         map.setView([lat, lng], 14);
@@ -388,14 +392,21 @@ class LocationPickerFragment : Fragment() {
                     var bounds = [];
                     for (var i = 0; i < pins.length; i++) {
                         var p = pins[i];
-                        L.marker([p.lat, p.lng]).bindPopup(p.name).addTo(layerGroup);
+                        var m = L.marker([p.lat, p.lng]).bindPopup(p.name).addTo(layerGroup);
+                        if (pins.length === 1) { m.openPopup(); }
                         L.circle([p.lat, p.lng], { radius: radiusMeters, color: '#3F51B5' }).addTo(layerGroup);
                         bounds.push([p.lat, p.lng]);
                     }
                     if (bounds.length > 0) {
-                        map.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
+                        map.fitBounds(bounds, { padding: [30, 30], maxZoom: 16 });
                     }
                 }
+                map.on('moveend', function() {
+                    var c = map.getCenter();
+                    if (window.AndroidMapBridge) {
+                        window.AndroidMapBridge.onMapMoved(c.lat, c.lng);
+                    }
+                });
                 map.on('click', function(e) {
                     if (window.AndroidMapBridge) {
                         window.AndroidMapBridge.onMapTapped(e.latlng.lat, e.latlng.lng);

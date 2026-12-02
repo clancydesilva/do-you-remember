@@ -25,7 +25,7 @@ import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
 
-// Screen for creating or editing a single or grouped task with subtasks, date/time, location, and alert mode
+// Compact, uncluttered screen for creating or editing single or grouped tasks
 class TaskEditFragment : Fragment() {
 
     private var _binding: FragmentTaskEditBinding? = null
@@ -39,7 +39,7 @@ class TaskEditFragment : Fragment() {
     private var selectedLocationPinsSerialized: String = ""
     private var selectedLocationRadiusMeters: Int = 250
     private var draftSubtasks: MutableList<Subtask> = mutableListOf()
-    private var loadedExistingTask: Boolean = false
+    private var initializedDefaults: Boolean = false
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -55,7 +55,7 @@ class TaskEditFragment : Fragment() {
 
         bindTimeRangeWindowLabels()
 
-        if (savedInstanceState != null) {
+        if (savedInstanceState != null && !initializedDefaults) {
             if (savedInstanceState.containsKey(KEY_DUE_MILLIS)) {
                 selectedDueAtMillis = savedInstanceState.getLong(KEY_DUE_MILLIS)
             }
@@ -65,33 +65,41 @@ class TaskEditFragment : Fragment() {
             draftSubtasks = Subtask.deserializeList(
                 savedInstanceState.getString(KEY_SUBTASKS, "")
             ).toMutableList()
-            loadedExistingTask = savedInstanceState.getBoolean(KEY_LOADED_EXISTING, false)
-            updateDateTimeLabel()
-            updateLocationLabel()
-            updateSubtasksDraftLabel()
-        } else if (args.taskId > 0L && !loadedExistingTask) {
-            loadedExistingTask = true
-            lifecycleScope.launch {
-                val task = viewModel.getTaskById(args.taskId)
-                if (task != null && _binding != null) {
-                    binding.editTaskTitle.setText(task.title)
-                    selectedDueAtMillis = task.dueAtMillis
-                    selectedLocationQuery = task.locationQuery
-                    selectedLocationPinsSerialized = task.locationPinsSerialized
-                    selectedLocationRadiusMeters = task.locationRadiusMeters
-                    draftSubtasks = task.subtasks.toMutableList()
-                    updateDateTimeLabel()
-                    updateLocationLabel()
-                    updateSubtasksDraftLabel()
-                    selectTimeRangeRadio(task.timeRange)
-                    selectRecurrenceRadio(task.recurrence)
-                    selectAlertModeRadio(task.alertMode)
-                    binding.persistentNotificationCheckBox.isChecked = task.isPersistent
+            initializedDefaults = savedInstanceState.getBoolean(KEY_INITIALIZED, false)
+        }
+
+        if (!initializedDefaults) {
+            initializedDefaults = true
+            if (args.taskId > 0L) {
+                lifecycleScope.launch {
+                    val task = viewModel.getTaskById(args.taskId)
+                    if (task != null && _binding != null) {
+                        binding.editTaskTitle.setText(task.title)
+                        selectedDueAtMillis = task.dueAtMillis
+                        selectedLocationQuery = task.locationQuery
+                        selectedLocationPinsSerialized = task.locationPinsSerialized
+                        selectedLocationRadiusMeters = task.locationRadiusMeters
+                        draftSubtasks = task.subtasks.toMutableList()
+                        updateDateTimeLabel()
+                        updateLocationLabel()
+                        updateSubtasksDraftLabel()
+                        selectTimeRangeChip(task.timeRange)
+                        selectRecurrenceChip(task.recurrence)
+                        selectAlertModeChip(task.alertMode)
+                        binding.persistentNotificationCheckBox.isChecked = task.isPersistent
+                    }
                 }
+            } else if (args.presetDateMillis > 0L) {
+                // Pre-populate chosen calendar day when opened from the Calendar tab
+                selectedDueAtMillis = args.presetDateMillis
             }
         }
 
-        // Observe pinned locations returned from LocationPickerFragment
+        // Always refresh labels on view creation (including when returning from LocationPickerFragment)
+        updateDateTimeLabel()
+        updateLocationLabel()
+        updateSubtasksDraftLabel()
+
         val savedStateHandle = findNavController().currentBackStackEntry?.savedStateHandle
         savedStateHandle?.getLiveData<String>(LocationPickerFragment.RESULT_LOCATION_PINS)
             ?.observe(viewLifecycleOwner) { pinsSerialized ->
@@ -105,7 +113,6 @@ class TaskEditFragment : Fragment() {
                 }
             }
 
-        // Subtask draft controls for building grouped tasks such as a Shopping List
         binding.addSubtaskDraftButton.setOnClickListener { appendDraftSubtask() }
         binding.newSubtaskInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) {
@@ -152,24 +159,25 @@ class TaskEditFragment : Fragment() {
     }
 
     private fun updateSubtasksDraftLabel() {
-        binding.draftSubtasksListText.text = if (draftSubtasks.isEmpty()) {
-            getString(R.string.no_subtasks_added)
+        if (draftSubtasks.isEmpty()) {
+            binding.draftSubtasksListText.visibility = View.GONE
+            binding.clearSubtasksDraftButton.visibility = View.GONE
         } else {
-            draftSubtasks.mapIndexed { index, item ->
-                "${index + 1}. ${item.state.symbol} ${item.title}"
-            }.joinToString("\n")
+            binding.draftSubtasksListText.text = draftSubtasks.joinToString("\n") { "- ${it.title}" }
+            binding.draftSubtasksListText.visibility = View.VISIBLE
+            binding.clearSubtasksDraftButton.visibility = View.VISIBLE
         }
     }
 
     private fun bindTimeRangeWindowLabels() {
         val prefs = TimeRangePreferences(requireContext())
-        binding.radioRangeMorning.text =
+        binding.chipRangeMorning.text =
             "${TimeRange.MORNING.displayName} (${prefs.formatBlockWindow(TimeRange.MORNING)})"
-        binding.radioRangeAfternoon.text =
+        binding.chipRangeAfternoon.text =
             "${TimeRange.AFTERNOON.displayName} (${prefs.formatBlockWindow(TimeRange.AFTERNOON)})"
-        binding.radioRangeEvening.text =
+        binding.chipRangeEvening.text =
             "${TimeRange.EVENING.displayName} (${prefs.formatBlockWindow(TimeRange.EVENING)})"
-        binding.radioRangeNight.text =
+        binding.chipRangeNight.text =
             "${TimeRange.NIGHT.displayName} (${prefs.formatBlockWindow(TimeRange.NIGHT)})"
     }
 
@@ -214,25 +222,30 @@ class TaskEditFragment : Fragment() {
 
     private fun updateDateTimeLabel() {
         val millis = selectedDueAtMillis
-        binding.selectedDateTimeText.text = if (millis != null) {
-            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(millis))
+        if (millis != null) {
+            binding.selectedDateTimeText.text =
+                DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(millis))
+            binding.clearDateTimeButton.visibility = View.VISIBLE
         } else {
-            getString(R.string.no_date_time_selected)
+            binding.selectedDateTimeText.text = getString(R.string.no_date_time_selected)
+            binding.clearDateTimeButton.visibility = View.GONE
         }
     }
 
     private fun updateLocationLabel() {
         val pins = LocationPin.deserializeList(selectedLocationPinsSerialized)
-        binding.selectedLocationText.text = if (pins.isNotEmpty()) {
+        if (pins.isNotEmpty()) {
             val label = selectedLocationQuery?.takeIf { it.isNotBlank() } ?: pins.first().name
-            getString(
+            binding.selectedLocationText.text = getString(
                 R.string.location_selected_summary_format,
                 label,
                 pins.size,
                 selectedLocationRadiusMeters
             )
+            binding.clearLocationButton.visibility = View.VISIBLE
         } else {
-            getString(R.string.no_location_selected)
+            binding.selectedLocationText.text = getString(R.string.no_location_selected)
+            binding.clearLocationButton.visibility = View.GONE
         }
     }
 
@@ -242,7 +255,6 @@ class TaskEditFragment : Fragment() {
             binding.editTaskTitle.error = getString(R.string.error_title_required)
             return
         }
-        // Also capture any typed subtask text that the user hadn't pressed "Add Item" on yet
         val pendingSubtask = binding.newSubtaskInput.text.toString().trim()
         if (pendingSubtask.isNotEmpty()) {
             draftSubtasks.add(Subtask(title = pendingSubtask))
@@ -263,55 +275,55 @@ class TaskEditFragment : Fragment() {
         findNavController().navigateUp()
     }
 
-    private fun readSelectedTimeRange(): TimeRange = when (binding.timeRangeRadioGroup.checkedRadioButtonId) {
-        R.id.radioRangeMorning -> TimeRange.MORNING
-        R.id.radioRangeAfternoon -> TimeRange.AFTERNOON
-        R.id.radioRangeEvening -> TimeRange.EVENING
-        R.id.radioRangeNight -> TimeRange.NIGHT
+    private fun readSelectedTimeRange(): TimeRange = when (binding.timeRangeChipGroup.checkedChipId) {
+        R.id.chipRangeMorning -> TimeRange.MORNING
+        R.id.chipRangeAfternoon -> TimeRange.AFTERNOON
+        R.id.chipRangeEvening -> TimeRange.EVENING
+        R.id.chipRangeNight -> TimeRange.NIGHT
         else -> TimeRange.NONE
     }
 
-    private fun selectTimeRangeRadio(range: TimeRange) {
+    private fun selectTimeRangeChip(range: TimeRange) {
         val id = when (range) {
-            TimeRange.MORNING -> R.id.radioRangeMorning
-            TimeRange.AFTERNOON -> R.id.radioRangeAfternoon
-            TimeRange.EVENING -> R.id.radioRangeEvening
-            TimeRange.NIGHT -> R.id.radioRangeNight
-            TimeRange.NONE -> R.id.radioRangeNone
+            TimeRange.MORNING -> R.id.chipRangeMorning
+            TimeRange.AFTERNOON -> R.id.chipRangeAfternoon
+            TimeRange.EVENING -> R.id.chipRangeEvening
+            TimeRange.NIGHT -> R.id.chipRangeNight
+            TimeRange.NONE -> R.id.chipRangeNone
         }
-        binding.timeRangeRadioGroup.check(id)
+        binding.timeRangeChipGroup.check(id)
     }
 
-    private fun readSelectedRecurrence(): Recurrence = when (binding.recurrenceRadioGroup.checkedRadioButtonId) {
-        R.id.radioRecurrenceDaily -> Recurrence.DAILY
-        R.id.radioRecurrenceWeekly -> Recurrence.WEEKLY
+    private fun readSelectedRecurrence(): Recurrence = when (binding.recurrenceChipGroup.checkedChipId) {
+        R.id.chipRecurrenceDaily -> Recurrence.DAILY
+        R.id.chipRecurrenceWeekly -> Recurrence.WEEKLY
         else -> Recurrence.NONE
     }
 
-    private fun selectRecurrenceRadio(recurrence: Recurrence) {
+    private fun selectRecurrenceChip(recurrence: Recurrence) {
         val id = when (recurrence) {
-            Recurrence.DAILY -> R.id.radioRecurrenceDaily
-            Recurrence.WEEKLY -> R.id.radioRecurrenceWeekly
-            Recurrence.NONE -> R.id.radioRecurrenceNone
+            Recurrence.DAILY -> R.id.chipRecurrenceDaily
+            Recurrence.WEEKLY -> R.id.chipRecurrenceWeekly
+            Recurrence.NONE -> R.id.chipRecurrenceNone
         }
-        binding.recurrenceRadioGroup.check(id)
+        binding.recurrenceChipGroup.check(id)
     }
 
-    private fun readSelectedAlertMode(): AlertMode = when (binding.alertModeRadioGroup.checkedRadioButtonId) {
-        R.id.radioAlertVibrateMultiple -> AlertMode.VIBRATE_MULTIPLE
-        R.id.radioAlertSound -> AlertMode.SOUND
-        R.id.radioAlertSoundAndVibrate -> AlertMode.SOUND_AND_VIBRATE
+    private fun readSelectedAlertMode(): AlertMode = when (binding.alertModeChipGroup.checkedChipId) {
+        R.id.chipAlertVibrateMultiple -> AlertMode.VIBRATE_MULTIPLE
+        R.id.chipAlertSound -> AlertMode.SOUND
+        R.id.chipAlertSoundAndVibrate -> AlertMode.SOUND_AND_VIBRATE
         else -> AlertMode.DEFAULT
     }
 
-    private fun selectAlertModeRadio(mode: AlertMode) {
+    private fun selectAlertModeChip(mode: AlertMode) {
         val id = when (mode) {
-            AlertMode.VIBRATE_MULTIPLE -> R.id.radioAlertVibrateMultiple
-            AlertMode.SOUND -> R.id.radioAlertSound
-            AlertMode.SOUND_AND_VIBRATE -> R.id.radioAlertSoundAndVibrate
-            AlertMode.DEFAULT -> R.id.radioAlertDefault
+            AlertMode.VIBRATE_MULTIPLE -> R.id.chipAlertVibrateMultiple
+            AlertMode.SOUND -> R.id.chipAlertSound
+            AlertMode.SOUND_AND_VIBRATE -> R.id.chipAlertSoundAndVibrate
+            AlertMode.DEFAULT -> R.id.chipAlertDefault
         }
-        binding.alertModeRadioGroup.check(id)
+        binding.alertModeChipGroup.check(id)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -321,7 +333,7 @@ class TaskEditFragment : Fragment() {
         outState.putString(KEY_LOC_PINS, selectedLocationPinsSerialized)
         outState.putInt(KEY_LOC_RADIUS, selectedLocationRadiusMeters)
         outState.putString(KEY_SUBTASKS, Subtask.serializeList(draftSubtasks))
-        outState.putBoolean(KEY_LOADED_EXISTING, loadedExistingTask)
+        outState.putBoolean(KEY_INITIALIZED, initializedDefaults)
     }
 
     override fun onDestroyView() {
@@ -335,6 +347,6 @@ class TaskEditFragment : Fragment() {
         private const val KEY_LOC_PINS = "key_loc_pins"
         private const val KEY_LOC_RADIUS = "key_loc_radius"
         private const val KEY_SUBTASKS = "key_subtasks"
-        private const val KEY_LOADED_EXISTING = "key_loaded_existing"
+        private const val KEY_INITIALIZED = "key_initialized"
     }
 }

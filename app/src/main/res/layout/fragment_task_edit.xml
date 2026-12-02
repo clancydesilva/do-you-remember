@@ -10,43 +10,31 @@
         android:layout_height="wrap_content"
         android:padding="16dp">
 
-        <!-- Required Task or Group Title Section -->
-        <TextView
-            android:id="@+id/labelTaskTitle"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:text="@string/label_task_title"
-            android:textColor="@color/text_primary"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
-
+        <!-- Title -->
         <EditText
             android:id="@+id/editTaskTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
             android:hint="@string/hint_task_title"
             android:importantForAutofill="no"
             android:inputType="textCapSentences"
             android:minHeight="48dp"
             android:textColor="@color/text_primary"
             android:textColorHint="@color/text_secondary"
+            android:textSize="18sp"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/labelTaskTitle" />
+            app:layout_constraintTop_toTopOf="parent" />
 
-        <!-- Optional Subtasks / Group Checklist Items Section -->
+        <!-- Subtasks -->
         <TextView
             android:id="@+id/labelSubtasks"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="12dp"
             android:text="@string/label_optional_subtasks"
             android:textColor="@color/text_primary"
-            android:textSize="16sp"
+            android:textSize="14sp"
             android:textStyle="bold"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
@@ -56,7 +44,6 @@
             android:id="@+id/newSubtaskInput"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
             android:layout_marginEnd="8dp"
             android:hint="@string/hint_add_subtask"
             android:imeOptions="actionDone"
@@ -83,10 +70,10 @@
             android:id="@+id/draftSubtasksListText"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="@string/no_subtasks_added"
+            android:layout_marginTop="2dp"
             android:textColor="@color/text_secondary"
             android:textSize="14sp"
+            android:visibility="gone"
             app:layout_constraintEnd_toStartOf="@+id/clearSubtasksDraftButton"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@+id/newSubtaskInput" />
@@ -98,48 +85,55 @@
             android:layout_height="wrap_content"
             android:minHeight="48dp"
             android:text="@string/action_clear_date_time"
+            android:visibility="gone"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toBottomOf="@+id/newSubtaskInput" />
 
-        <!-- Optional Specific Date and Time Section -->
+        <androidx.constraintlayout.widget.Barrier
+            android:id="@+id/subtasksBottomBarrier"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            app:barrierDirection="bottom"
+            app:constraint_referenced_ids="newSubtaskInput,draftSubtasksListText,clearSubtasksDraftButton" />
+
+        <!-- Date & Time -->
         <TextView
             android:id="@+id/labelDateTime"
-            android:layout_width="0dp"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="12dp"
             android:text="@string/label_optional_date_time"
             android:textColor="@color/text_primary"
-            android:textSize="16sp"
+            android:textSize="14sp"
             android:textStyle="bold"
-            app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/draftSubtasksListText" />
+            app:layout_constraintTop_toBottomOf="@+id/subtasksBottomBarrier" />
 
         <TextView
             android:id="@+id/selectedDateTimeText"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginStart="8dp"
+            android:gravity="end"
             android:text="@string/no_date_time_selected"
             android:textColor="@color/text_secondary"
             android:textSize="14sp"
+            app:layout_constraintBaseline_toBaselineOf="@+id/labelDateTime"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/labelDateTime" />
+            app:layout_constraintStart_toEndOf="@+id/labelDateTime" />
 
         <Button
             android:id="@+id/pickDateButton"
             style="@style/Widget.MaterialComponents.Button.OutlinedButton"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="4dp"
             android:layout_marginEnd="4dp"
             android:minHeight="48dp"
             android:text="@string/action_pick_date"
             app:layout_constraintEnd_toStartOf="@+id/pickTimeButton"
-            app:layout_constraintHorizontal_chainStyle="spread"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/selectedDateTimeText" />
+            app:layout_constraintTop_toBottomOf="@+id/labelDateTime" />
 
         <Button
             android:id="@+id/pickTimeButton"
@@ -159,271 +153,273 @@
             style="@style/Widget.MaterialComponents.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:minWidth="64dp"
             android:minHeight="48dp"
             android:text="@string/action_clear_date_time"
+            android:visibility="gone"
             app:layout_constraintBaseline_toBaselineOf="@+id/pickDateButton"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toEndOf="@+id/pickTimeButton" />
 
-        <!-- Optional Location Proximity Reminder Section -->
+        <!-- Time Block Chips -->
         <TextView
-            android:id="@+id/labelLocationReminder"
+            android:id="@+id/labelTimeRange"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/label_optional_location"
+            android:layout_marginTop="12dp"
+            android:text="@string/label_optional_time_range"
             android:textColor="@color/text_primary"
-            android:textSize="16sp"
+            android:textSize="14sp"
             android:textStyle="bold"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@+id/pickDateButton" />
 
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/timeRangeChipGroup"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            app:selectionRequired="true"
+            app:singleSelection="true"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/labelTimeRange">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipRangeNone"
+                style="@style/Widget.MaterialComponents.Chip.Choice"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:minHeight="48dp"
+                android:text="@string/time_range_none" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipRangeMorning"
+                style="@style/Widget.MaterialComponents.Chip.Choice"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/time_range_morning" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipRangeAfternoon"
+                style="@style/Widget.MaterialComponents.Chip.Choice"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/time_range_afternoon" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipRangeEvening"
+                style="@style/Widget.MaterialComponents.Chip.Choice"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/time_range_evening" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipRangeNight"
+                style="@style/Widget.MaterialComponents.Chip.Choice"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/time_range_night" />
+        </com.google.android.material.chip.ChipGroup>
+
+        <!-- Repeat Chips -->
+        <TextView
+            android:id="@+id/labelRecurrence"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/label_optional_recurrence"
+            android:textColor="@color/text_primary"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/timeRangeChipGroup" />
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/recurrenceChipGroup"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            app:selectionRequired="true"
+            app:singleSelection="true"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/labelRecurrence">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipRecurrenceNone"
+                style="@style/Widget.MaterialComponents.Chip.Choice"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:minHeight="48dp"
+                android:text="@string/recurrence_none" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipRecurrenceDaily"
+                style="@style/Widget.MaterialComponents.Chip.Choice"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/recurrence_daily" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipRecurrenceWeekly"
+                style="@style/Widget.MaterialComponents.Chip.Choice"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/recurrence_weekly" />
+        </com.google.android.material.chip.ChipGroup>
+
+        <!-- Location -->
+        <TextView
+            android:id="@+id/labelLocationReminder"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/label_optional_location"
+            android:textColor="@color/text_primary"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/recurrenceChipGroup" />
+
         <TextView
             android:id="@+id/selectedLocationText"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginStart="8dp"
+            android:gravity="end"
             android:text="@string/no_location_selected"
             android:textColor="@color/text_secondary"
             android:textSize="14sp"
+            app:layout_constraintBaseline_toBaselineOf="@+id/labelLocationReminder"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/labelLocationReminder" />
+            app:layout_constraintStart_toEndOf="@+id/labelLocationReminder" />
 
         <Button
             android:id="@+id/pickLocationButton"
             style="@style/Widget.MaterialComponents.Button.OutlinedButton"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="4dp"
             android:layout_marginEnd="4dp"
             android:minHeight="48dp"
             android:text="@string/action_pick_location_map"
             app:layout_constraintEnd_toStartOf="@+id/clearLocationButton"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/selectedLocationText" />
+            app:layout_constraintTop_toBottomOf="@+id/labelLocationReminder" />
 
         <Button
             android:id="@+id/clearLocationButton"
             style="@style/Widget.MaterialComponents.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:minWidth="64dp"
             android:minHeight="48dp"
             android:text="@string/action_clear_date_time"
+            android:visibility="gone"
             app:layout_constraintBaseline_toBaselineOf="@+id/pickLocationButton"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toEndOf="@+id/pickLocationButton" />
 
-        <!-- Optional Time-of-Day Block Section -->
+        <!-- Alert Style Chips -->
         <TextView
-            android:id="@+id/labelTimeRange"
+            android:id="@+id/labelAlertMode"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/label_optional_time_range"
+            android:layout_marginTop="12dp"
+            android:text="@string/label_alert_mode"
             android:textColor="@color/text_primary"
-            android:textSize="16sp"
+            android:textSize="14sp"
             android:textStyle="bold"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@+id/pickLocationButton" />
 
-        <RadioGroup
-            android:id="@+id/timeRangeRadioGroup"
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/alertModeChipGroup"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/labelTimeRange">
-
-            <RadioButton
-                android:id="@+id/radioRangeNone"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:checked="true"
-                android:minHeight="48dp"
-                android:text="@string/time_range_none"
-                android:textColor="@color/text_primary" />
-
-            <RadioButton
-                android:id="@+id/radioRangeMorning"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/time_range_morning"
-                android:textColor="@color/text_primary" />
-
-            <RadioButton
-                android:id="@+id/radioRangeAfternoon"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/time_range_afternoon"
-                android:textColor="@color/text_primary" />
-
-            <RadioButton
-                android:id="@+id/radioRangeEvening"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/time_range_evening"
-                android:textColor="@color/text_primary" />
-
-            <RadioButton
-                android:id="@+id/radioRangeNight"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/time_range_night"
-                android:textColor="@color/text_primary" />
-        </RadioGroup>
-
-        <!-- Optional Recurrence Section -->
-        <TextView
-            android:id="@+id/labelRecurrence"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/label_optional_recurrence"
-            android:textColor="@color/text_primary"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/timeRangeRadioGroup" />
-
-        <RadioGroup
-            android:id="@+id/recurrenceRadioGroup"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/labelRecurrence">
-
-            <RadioButton
-                android:id="@+id/radioRecurrenceNone"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:checked="true"
-                android:minHeight="48dp"
-                android:text="@string/recurrence_none"
-                android:textColor="@color/text_primary" />
-
-            <RadioButton
-                android:id="@+id/radioRecurrenceDaily"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/recurrence_daily"
-                android:textColor="@color/text_primary" />
-
-            <RadioButton
-                android:id="@+id/radioRecurrenceWeekly"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/recurrence_weekly"
-                android:textColor="@color/text_primary" />
-        </RadioGroup>
-
-        <!-- User Choice: Notification Vibration or Sound Style -->
-        <TextView
-            android:id="@+id/labelAlertMode"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/label_alert_mode"
-            android:textColor="@color/text_primary"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/recurrenceRadioGroup" />
-
-        <RadioGroup
-            android:id="@+id/alertModeRadioGroup"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            app:selectionRequired="true"
+            app:singleSelection="true"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@+id/labelAlertMode">
 
-            <RadioButton
-                android:id="@+id/radioAlertDefault"
-                android:layout_width="match_parent"
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipAlertDefault"
+                style="@style/Widget.MaterialComponents.Chip.Choice"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:checked="true"
                 android:minHeight="48dp"
-                android:text="@string/alert_mode_default"
-                android:textColor="@color/text_primary" />
+                android:text="@string/alert_mode_default" />
 
-            <RadioButton
-                android:id="@+id/radioAlertVibrateMultiple"
-                android:layout_width="match_parent"
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipAlertVibrateMultiple"
+                style="@style/Widget.MaterialComponents.Chip.Choice"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:minHeight="48dp"
-                android:text="@string/alert_mode_vibrate_multiple"
-                android:textColor="@color/text_primary" />
+                android:text="@string/alert_mode_vibrate_multiple" />
 
-            <RadioButton
-                android:id="@+id/radioAlertSound"
-                android:layout_width="match_parent"
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipAlertSound"
+                style="@style/Widget.MaterialComponents.Chip.Choice"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:minHeight="48dp"
-                android:text="@string/alert_mode_sound"
-                android:textColor="@color/text_primary" />
+                android:text="@string/alert_mode_sound" />
 
-            <RadioButton
-                android:id="@+id/radioAlertSoundAndVibrate"
-                android:layout_width="match_parent"
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipAlertSoundAndVibrate"
+                style="@style/Widget.MaterialComponents.Chip.Choice"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:minHeight="48dp"
-                android:text="@string/alert_mode_sound_and_vibrate"
-                android:textColor="@color/text_primary" />
-        </RadioGroup>
+                android:text="@string/alert_mode_sound_and_vibrate" />
+        </com.google.android.material.chip.ChipGroup>
 
-        <!-- Optional Persistent Notification Section -->
+        <!-- Persistent Notification -->
         <CheckBox
             android:id="@+id/persistentNotificationCheckBox"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="4dp"
             android:minHeight="48dp"
             android:text="@string/label_persistent_notification"
             android:textColor="@color/text_primary"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/alertModeRadioGroup" />
+            app:layout_constraintTop_toBottomOf="@+id/alertModeChipGroup" />
 
-        <!-- Action Buttons -->
+        <!-- Save & Cancel -->
         <Button
             android:id="@+id/saveTaskButton"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="12dp"
+            android:layout_marginEnd="6dp"
             android:minHeight="48dp"
             android:text="@string/action_save_task"
-            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintEnd_toStartOf="@+id/cancelTaskButton"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@+id/persistentNotificationCheckBox" />
 
         <Button
             android:id="@+id/cancelTaskButton"
             style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-            android:layout_width="0dp"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
             android:minHeight="48dp"
             android:text="@string/action_cancel"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/saveTaskButton" />
+            app:layout_constraintBaseline_toBaselineOf="@+id/saveTaskButton"
+            app:layout_constraintEnd_toEndOf="parent" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 </ScrollView>

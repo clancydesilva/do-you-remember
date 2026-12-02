@@ -12,10 +12,9 @@ import androidx.navigation.fragment.navArgs
 import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.doyouremember.R
-import com.example.doyouremember.data.SubtaskState
 import com.example.doyouremember.databinding.FragmentGroupTaskDetailBinding
 
-// Checklist screen for a grouped task (such as a Shopping List) with tri-state Tick / Hyphen / Untick items
+// Clean checklist screen for a grouped task with tri-state Android checkbox items
 class GroupTaskDetailFragment : Fragment() {
 
     private var _binding: FragmentGroupTaskDetailBinding? = null
@@ -69,21 +68,11 @@ class GroupTaskDetailFragment : Fragment() {
             val subtasks = task.subtasks
             adapter.submitList(subtasks)
 
-            val tickedCount = subtasks.count { it.state == SubtaskState.DONE }
-            val skippedCount = subtasks.count { it.state == SubtaskState.SKIPPED }
-            val resolvedCount = tickedCount + skippedCount
-            val statusSuffix = if (task.isDone) {
-                getString(R.string.group_status_completed)
-            } else {
-                getString(R.string.group_status_in_progress)
-            }
+            val resolvedCount = subtasks.count { it.state.isResolved }
             binding.groupProgressText.text = getString(
                 R.string.group_progress_summary_format,
                 resolvedCount,
-                subtasks.size,
-                tickedCount,
-                skippedCount,
-                statusSuffix
+                subtasks.size
             )
         }
     }

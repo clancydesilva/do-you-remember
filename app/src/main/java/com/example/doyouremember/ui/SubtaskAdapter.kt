@@ -6,11 +6,12 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.example.doyouremember.R
 import com.example.doyouremember.data.Subtask
 import com.example.doyouremember.data.SubtaskState
 import com.example.doyouremember.databinding.ItemSubtaskBinding
 
-// RecyclerView ListAdapter rendering subtasks with a 3-click cycle box: Tick -> Hyphen (-) -> Untick
+// RecyclerView ListAdapter rendering subtasks with standard Android unchecked, checked, and indeterminate (-) icons
 class SubtaskAdapter(
     private val onCycleState: (Int) -> Unit,
     private val onDeleteSubtask: (Int) -> Unit
@@ -24,18 +25,23 @@ class SubtaskAdapter(
             onCycleState: (Int) -> Unit,
             onDeleteSubtask: (Int) -> Unit
         ) {
-            binding.subtaskStateButton.text = subtask.state.symbol
+            val iconRes = when (subtask.state) {
+                SubtaskState.TODO -> R.drawable.ic_checkbox_unchecked
+                SubtaskState.DONE -> R.drawable.ic_checkbox_checked
+                SubtaskState.SKIPPED -> R.drawable.ic_checkbox_indeterminate
+            }
+            binding.subtaskCheckBox.setImageResource(iconRes)
             binding.subtaskTitleText.text = subtask.title
-            binding.subtaskStateSubtitle.text = subtask.state.statusLabel
 
-            // Apply strike-through when resolved (either DONE tick or SKIPPED hyphen)
+            // Strike through resolved subtasks (ticked or indeterminate -)
             binding.subtaskTitleText.paintFlags = if (subtask.state != SubtaskState.TODO) {
                 binding.subtaskTitleText.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
             } else {
                 binding.subtaskTitleText.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
             }
+            binding.subtaskTitleText.alpha = if (subtask.state == SubtaskState.SKIPPED) 0.6f else 1.0f
 
-            binding.subtaskStateButton.setOnClickListener {
+            binding.subtaskCheckBox.setOnClickListener {
                 val pos = bindingAdapterPosition
                 if (pos != RecyclerView.NO_POSITION) onCycleState(pos)
             }

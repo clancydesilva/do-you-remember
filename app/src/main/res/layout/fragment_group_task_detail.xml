@@ -3,42 +3,41 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="16dp">
+    android:padding="12dp">
 
     <TextView
         android:id="@+id/groupTitleText"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginEnd="8dp"
         android:textColor="@color/text_primary"
-        android:textSize="20sp"
+        android:textSize="18sp"
         android:textStyle="bold"
-        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintBottom_toBottomOf="@+id/editGroupSettingsButton"
+        app:layout_constraintEnd_toStartOf="@+id/groupProgressText"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintTop_toTopOf="@+id/editGroupSettingsButton" />
 
     <TextView
         android:id="@+id/groupProgressText"
-        android:layout_width="0dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginEnd="8dp"
         android:textColor="@color/text_secondary"
         android:textSize="14sp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/groupTitleText" />
+        app:layout_constraintBottom_toBottomOf="@+id/editGroupSettingsButton"
+        app:layout_constraintEnd_toStartOf="@+id/editGroupSettingsButton"
+        app:layout_constraintTop_toTopOf="@+id/editGroupSettingsButton" />
 
-    <TextView
-        android:id="@+id/groupLegendText"
-        android:layout_width="0dp"
+    <Button
+        android:id="@+id/editGroupSettingsButton"
+        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:text="@string/subtask_cycle_legend"
-        android:textColor="@color/text_secondary"
-        android:textSize="13sp"
-        android:textStyle="italic"
+        android:minHeight="48dp"
+        android:text="@string/action_edit_group_settings"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/groupProgressText" />
+        app:layout_constraintTop_toTopOf="parent" />
 
     <!-- Fast input bar to add another item directly inside the grouped checklist -->
     <EditText
@@ -56,7 +55,7 @@
         android:textColorHint="@color/text_secondary"
         app:layout_constraintEnd_toStartOf="@+id/addSubtaskButton"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/groupLegendText" />
+        app:layout_constraintTop_toBottomOf="@+id/editGroupSettingsButton" />
 
     <Button
         android:id="@+id/addSubtaskButton"
@@ -67,27 +66,14 @@
         app:layout_constraintBaseline_toBaselineOf="@+id/addSubtaskEditText"
         app:layout_constraintEnd_toEndOf="parent" />
 
-    <!-- RecyclerView listing all subtasks in this group -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/subtaskRecyclerView"
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:layout_marginTop="8dp"
-        android:layout_marginBottom="8dp"
-        app:layout_constraintBottom_toTopOf="@+id/editGroupSettingsButton"
+        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/addSubtaskEditText" />
-
-    <Button
-        android:id="@+id/editGroupSettingsButton"
-        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:minHeight="48dp"
-        android:text="@string/action_edit_group_settings"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

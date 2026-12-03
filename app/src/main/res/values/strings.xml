@@ -109,5 +109,13 @@
     <string name="action_reset_defaults">Reset</string>
     <string name="error_time_block_same_start_end">Start and end times must be different</string>
     <string name="about_heading">Do You Remember</string>
-    <string name="about_body">A fast checklist with optional time blocks, calendar scheduling, grouped checklists, recurring resets, persistent notifications, and location proximity alerts.</string>
+    <string name="about_body">A fast checklist first, with optional scheduling, grouped checklists, calendar planning, and location reminders.</string>
+    <string name="about_section_tasks_title">Task Types &amp; Scheduling</string>
+    <string name="about_section_tasks_body">- Simple tasks: type a title and tap Add.\n- Timed tasks: pick a specific date and time.\n- Time blocks: assign Morning, Afternoon, Evening, or Night and customize hours in Settings.\n- Recurring tasks: Daily or Weekly chores automatically reset and advance to the next occurrence when completed.\n- Calendar tab: view scheduled and repeating tasks by day and create tasks pre-filled for that date.</string>
+    <string name="about_section_groups_title">Grouped Checklists</string>
+    <string name="about_section_groups_body">Add subtasks in the task editor to create a grouped list. Tap any subtask row to cycle through Unticked, Ticked (done), and Indeterminate dash (skipped). Once all items are ticked or skipped, the group completes automatically.</string>
+    <string name="about_section_alerts_title">Notifications &amp; Location Reminders</string>
+    <string name="about_section_alerts_body">- Alert styles: choose Default, Multiple Vibrates, Sound, or Both.\n- Persistent notifications stay pinned in the status bar until the task is completed or deleted in-app.\n- Location reminders let you search places, street addresses, or Irish Eircodes and alert you when entering the chosen radius (100m, 250m, or 500m).</string>
+    <string name="about_section_privacy_title">Privacy &amp; Storage</string>
+    <string name="about_section_privacy_body">Tasks and saved locations stay on your device in a local Room database with cloud backup disabled. Map search sends only your search query and map center to Android Geocoder, OpenStreetMap Nominatim, or Komoot Photon.</string>
 </resources>

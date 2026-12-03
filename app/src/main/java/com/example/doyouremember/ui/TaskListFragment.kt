@@ -25,6 +25,7 @@ class TaskListFragment : Fragment() {
     private val binding get() = _binding!!
 
     private val viewModel: TaskViewModel by activityViewModels()
+    private var requestedNotificationPermissionThisSession: Boolean = false
 
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
@@ -106,12 +107,14 @@ class TaskListFragment : Fragment() {
     }
 
     private fun requestNotificationPermissionIfNeeded() {
+        if (requestedNotificationPermissionThisSession) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(
                 requireContext(),
                 Manifest.permission.POST_NOTIFICATIONS
             ) != PackageManager.PERMISSION_GRANTED
         ) {
+            requestedNotificationPermissionThisSession = true
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }

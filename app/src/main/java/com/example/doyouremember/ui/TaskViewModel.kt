@@ -266,25 +266,38 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         if (triggerAtMillis == null) {
             cancelWorkManagerOnly(task.id)
             if (task.isPersistent && !hasLocationPins) {
-                ReminderNotificationHelper.showReminder(
-                    context = appContext,
-                    taskId = task.id,
-                    title = task.title,
-                    isPersistent = true,
-                    alertMode = if (isExplicitSave) task.alertMode else AlertMode.DEFAULT
-                )
+                if (isExplicitSave || !ReminderNotificationHelper.isNotificationActive(appContext, task.id)) {
+                    ReminderNotificationHelper.showReminder(
+                        context = appContext,
+                        taskId = task.id,
+                        title = task.title,
+                        isPersistent = true,
+                        alertMode = if (isExplicitSave) task.alertMode else AlertMode.DEFAULT,
+                        isSilentRepost = !isExplicitSave
+                    )
+                }
             } else if (!hasLocationPins) {
                 ReminderNotificationHelper.cancelNotification(appContext, task.id)
             }
         } else if (triggerAtMillis <= nowMillis) {
             cancelWorkManagerOnly(task.id)
-            if (task.isPersistent || isExplicitSave) {
+            if (isExplicitSave) {
                 ReminderNotificationHelper.showReminder(
                     context = appContext,
                     taskId = task.id,
                     title = task.title,
                     isPersistent = task.isPersistent,
-                    alertMode = if (isExplicitSave) task.alertMode else AlertMode.DEFAULT
+                    alertMode = task.alertMode
+                )
+            } else if (task.isPersistent && !ReminderNotificationHelper.isNotificationActive(appContext, task.id)) {
+                // Re-pin missing persistent notifications silently on launch/sync without sounding again
+                ReminderNotificationHelper.showReminder(
+                    context = appContext,
+                    taskId = task.id,
+                    title = task.title,
+                    isPersistent = true,
+                    alertMode = AlertMode.DEFAULT,
+                    isSilentRepost = true
                 )
             }
         } else {

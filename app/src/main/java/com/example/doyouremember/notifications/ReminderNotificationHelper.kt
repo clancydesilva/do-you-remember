@@ -39,7 +39,7 @@ class PersistentDismissReceiver : BroadcastReceiver() {
 // Helper creating notification channels with looped multi-vibrate patterns and posting/clearing reminders
 object ReminderNotificationHelper {
 
-    const val CHANNEL_STANDARD_ID = "task_reminders"
+    const val CHANNEL_STANDARD_ID = "task_reminders_v2"
     const val CHANNEL_VIBRATE_MULTI_ID = "task_reminders_vibrate_loop_v2"
     const val CHANNEL_SOUND_ID = "task_reminders_sound_v2"
     const val CHANNEL_SOUND_VIBRATE_ID = "task_reminders_sound_vibrate_loop_v2"
@@ -173,6 +173,7 @@ object ReminderNotificationHelper {
             else -> CHANNEL_STANDARD_ID
         }
 
+        // Priority and vibration on NotificationCompat.Builder act as API 24-25 fallbacks; API 26+ uses the channel
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
@@ -186,6 +187,7 @@ object ReminderNotificationHelper {
         if (!isSilentRepost &&
             (effectiveAlertMode == AlertMode.VIBRATE_MULTIPLE || effectiveAlertMode == AlertMode.SOUND_AND_VIBRATE)
         ) {
+            @Suppress("DEPRECATION")
             builder.setVibrate(LOOPED_VIBRATE_PATTERN)
         }
 
@@ -212,6 +214,13 @@ object ReminderNotificationHelper {
         if (hasPermission) {
             NotificationManagerCompat.from(context).notify(taskId.toInt(), builder.build())
         }
+    }
+
+    // Checks whether a notification for this task ID is already visible in the status bar
+    fun isNotificationActive(context: Context, taskId: Long): Boolean {
+        if (taskId <= 0L) return false
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return false
+        return manager.activeNotifications.any { it.id == taskId.toInt() }
     }
 
     // Removes an active notification when the task is ticked done or deleted in-app

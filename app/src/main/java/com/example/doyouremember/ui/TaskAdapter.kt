@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.example.doyouremember.R
 import com.example.doyouremember.data.AlertMode
 import com.example.doyouremember.data.Recurrence
 import com.example.doyouremember.data.Task
@@ -50,6 +51,12 @@ class TaskAdapter(
                 binding.taskScheduleSummary.visibility = View.GONE
             }
 
+            val context = binding.root.context
+            binding.taskCheckBox.contentDescription =
+                context.getString(R.string.cd_toggle_task_done_named, task.title)
+            binding.deleteButton.contentDescription =
+                context.getString(R.string.cd_delete_task_named, task.title)
+
             binding.taskCheckBox.setOnCheckedChangeListener(null)
             binding.taskCheckBox.isChecked = task.isDone
             binding.taskCheckBox.setOnCheckedChangeListener { _, _ -> onToggleDone(task) }
@@ -60,11 +67,12 @@ class TaskAdapter(
 
         // Builds a readable subtitle including subtask count, date, location pins, time window, recurrence, and persistence
         private fun formatScheduleSummary(task: Task): String {
+            val context = binding.root.context
             val parts = mutableListOf<String>()
             val subtasks = task.subtasks
             if (subtasks.isNotEmpty()) {
                 val resolvedCount = subtasks.count { it.state.isResolved }
-                parts.add("$resolvedCount/${subtasks.size} items")
+                parts.add(context.getString(R.string.summary_subtasks_format, resolvedCount, subtasks.size))
             }
             task.dueAtMillis?.let { millis ->
                 val formatter = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
@@ -73,11 +81,24 @@ class TaskAdapter(
             val pins = task.locationPins
             if (pins.isNotEmpty()) {
                 val label = task.locationQuery?.takeIf { it.isNotBlank() } ?: pins.first().name
-                parts.add("Near $label (${pins.size} pins, ${task.locationRadiusMeters}m)")
+                parts.add(
+                    context.getString(
+                        R.string.summary_location_format,
+                        label,
+                        pins.size,
+                        task.locationRadiusMeters
+                    )
+                )
             }
             if (task.timeRange != TimeRange.NONE) {
                 val window = timeRangePreferences.formatBlockWindow(task.timeRange)
-                parts.add("${task.timeRange.displayName} ($window)")
+                parts.add(
+                    context.getString(
+                        R.string.summary_time_block_format,
+                        task.timeRange.displayName,
+                        window
+                    )
+                )
             }
             if (task.recurrence != Recurrence.NONE) {
                 parts.add(task.recurrence.displayName)
@@ -86,7 +107,7 @@ class TaskAdapter(
                 parts.add(task.alertMode.displayName)
             }
             if (task.isPersistent) {
-                parts.add("Persistent")
+                parts.add(context.getString(R.string.summary_persistent))
             }
             return parts.joinToString(" | ")
         }

@@ -171,14 +171,26 @@ class TaskEditFragment : Fragment() {
 
     private fun bindTimeRangeWindowLabels() {
         val prefs = TimeRangePreferences(requireContext())
-        binding.chipRangeMorning.text =
-            "${TimeRange.MORNING.displayName} (${prefs.formatBlockWindow(TimeRange.MORNING)})"
-        binding.chipRangeAfternoon.text =
-            "${TimeRange.AFTERNOON.displayName} (${prefs.formatBlockWindow(TimeRange.AFTERNOON)})"
-        binding.chipRangeEvening.text =
-            "${TimeRange.EVENING.displayName} (${prefs.formatBlockWindow(TimeRange.EVENING)})"
-        binding.chipRangeNight.text =
-            "${TimeRange.NIGHT.displayName} (${prefs.formatBlockWindow(TimeRange.NIGHT)})"
+        binding.chipRangeMorning.text = getString(
+            R.string.summary_time_block_format,
+            TimeRange.MORNING.displayName,
+            prefs.formatBlockWindow(TimeRange.MORNING)
+        )
+        binding.chipRangeAfternoon.text = getString(
+            R.string.summary_time_block_format,
+            TimeRange.AFTERNOON.displayName,
+            prefs.formatBlockWindow(TimeRange.AFTERNOON)
+        )
+        binding.chipRangeEvening.text = getString(
+            R.string.summary_time_block_format,
+            TimeRange.EVENING.displayName,
+            prefs.formatBlockWindow(TimeRange.EVENING)
+        )
+        binding.chipRangeNight.text = getString(
+            R.string.summary_time_block_format,
+            TimeRange.NIGHT.displayName,
+            prefs.formatBlockWindow(TimeRange.NIGHT)
+        )
     }
 
     private fun showDatePicker() {

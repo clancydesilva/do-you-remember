@@ -21,7 +21,7 @@ class ReminderWorker(
         val title = inputData.getString(KEY_TASK_TITLE) ?: return Result.failure()
         val isPersistent = inputData.getBoolean(KEY_IS_PERSISTENT, false)
         val alertModeName = inputData.getString(KEY_ALERT_MODE) ?: AlertMode.DEFAULT.name
-        val alertMode = AlertMode.values().firstOrNull { it.name == alertModeName } ?: AlertMode.DEFAULT
+        val alertMode = AlertMode.entries.firstOrNull { it.name == alertModeName } ?: AlertMode.DEFAULT
         if (taskId <= 0L) return Result.failure()
 
         ReminderNotificationHelper.showReminder(

@@ -67,7 +67,7 @@ data class Subtask(
                 val parts = entry.split("|")
                 if (parts.isNotEmpty() && parts[0].isNotBlank()) {
                     val stateName = parts.getOrNull(1) ?: SubtaskState.TODO.name
-                    val state = SubtaskState.values().firstOrNull { it.name == stateName }
+                    val state = SubtaskState.entries.firstOrNull { it.name == stateName }
                         ?: SubtaskState.TODO
                     Subtask(title = parts[0], state = state)
                 } else {
@@ -166,13 +166,13 @@ data class Task(
     val createdAtMillis: Long = System.currentTimeMillis()
 ) {
     val timeRange: TimeRange
-        get() = TimeRange.values().firstOrNull { it.name == timeRangeName } ?: TimeRange.NONE
+        get() = TimeRange.entries.firstOrNull { it.name == timeRangeName } ?: TimeRange.NONE
 
     val recurrence: Recurrence
-        get() = Recurrence.values().firstOrNull { it.name == recurrenceName } ?: Recurrence.NONE
+        get() = Recurrence.entries.firstOrNull { it.name == recurrenceName } ?: Recurrence.NONE
 
     val alertMode: AlertMode
-        get() = AlertMode.values().firstOrNull { it.name == alertModeName } ?: AlertMode.DEFAULT
+        get() = AlertMode.entries.firstOrNull { it.name == alertModeName } ?: AlertMode.DEFAULT
 
     val locationPins: List<LocationPin>
         get() = LocationPin.deserializeList(locationPinsSerialized)

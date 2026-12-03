@@ -13,7 +13,19 @@
     <string name="action_clear_completed">Clear Done</string>
     <string name="empty_task_list">No tasks</string>
     <string name="cd_toggle_task_done">Toggle task done</string>
+    <string name="cd_toggle_task_done_named">Toggle %1$s done</string>
     <string name="cd_delete_task">Delete task</string>
+    <string name="cd_delete_task_named">Delete %1$s</string>
+    <string name="summary_subtasks_format">%1$d/%2$d items</string>
+    <string name="summary_location_format">Near %1$s (%2$d pins, %3$dm)</string>
+    <string name="summary_time_block_format">%1$s (%2$s)</string>
+    <string name="summary_persistent">Persistent</string>
+    <string name="settings_block_summary_format">%1$s: %2$s</string>
+    <string name="subtask_state_todo">Not done</string>
+    <string name="subtask_state_done">Done</string>
+    <string name="subtask_state_skipped">Skipped</string>
+    <string name="cd_subtask_row_format">%1$s, %2$s. Tap to change state</string>
+    <string name="cd_delete_subtask_named">Remove %1$s</string>
 
     <!-- Calendar Screen -->
     <string name="title_calendar">Calendar</string>

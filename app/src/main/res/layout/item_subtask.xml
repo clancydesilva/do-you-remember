@@ -9,13 +9,13 @@
     android:paddingEnd="8dp"
     android:paddingBottom="4dp">
 
-    <!-- Accessible 48dp Android checkbox cycling: Unchecked -> Checked (tick) -> Indeterminate (-) -->
-    <ImageButton
+    <!-- Visual tri-state checkbox icon; row root acts as the single accessible toggle target -->
+    <ImageView
         android:id="@+id/subtaskCheckBox"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:contentDescription="@string/cd_cycle_subtask_state"
+        android:importantForAccessibility="no"
+        android:scaleType="centerInside"
         android:src="@drawable/ic_checkbox_unchecked"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -40,7 +40,7 @@
         android:layout_height="48dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/cd_delete_subtask"
-        android:src="@android:drawable/ic_menu_delete"
+        android:src="@drawable/ic_delete"
         app:tint="@color/delete_tint"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"

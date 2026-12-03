@@ -96,14 +96,26 @@ class SettingsFragment : Fragment() {
 
     // Updates the displayed time window labels for all four blocks
     private fun refreshLabels() {
-        binding.morningSummaryText.text =
-            "${TimeRange.MORNING.displayName}: ${preferences.formatBlockWindow(TimeRange.MORNING)}"
-        binding.afternoonSummaryText.text =
-            "${TimeRange.AFTERNOON.displayName}: ${preferences.formatBlockWindow(TimeRange.AFTERNOON)}"
-        binding.eveningSummaryText.text =
-            "${TimeRange.EVENING.displayName}: ${preferences.formatBlockWindow(TimeRange.EVENING)}"
-        binding.nightSummaryText.text =
-            "${TimeRange.NIGHT.displayName}: ${preferences.formatBlockWindow(TimeRange.NIGHT)}"
+        binding.morningSummaryText.text = getString(
+            R.string.settings_block_summary_format,
+            TimeRange.MORNING.displayName,
+            preferences.formatBlockWindow(TimeRange.MORNING)
+        )
+        binding.afternoonSummaryText.text = getString(
+            R.string.settings_block_summary_format,
+            TimeRange.AFTERNOON.displayName,
+            preferences.formatBlockWindow(TimeRange.AFTERNOON)
+        )
+        binding.eveningSummaryText.text = getString(
+            R.string.settings_block_summary_format,
+            TimeRange.EVENING.displayName,
+            preferences.formatBlockWindow(TimeRange.EVENING)
+        )
+        binding.nightSummaryText.text = getString(
+            R.string.settings_block_summary_format,
+            TimeRange.NIGHT.displayName,
+            preferences.formatBlockWindow(TimeRange.NIGHT)
+        )
     }
 
     override fun onDestroyView() {

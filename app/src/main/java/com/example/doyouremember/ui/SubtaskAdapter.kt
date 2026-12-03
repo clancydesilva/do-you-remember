@@ -3,6 +3,7 @@ package com.example.doyouremember.ui
 import android.graphics.Paint
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -48,10 +49,24 @@ class SubtaskAdapter(
             }
             binding.subtaskTitleText.alpha = if (subtask.state == SubtaskState.SKIPPED) 0.6f else 1.0f
 
-            binding.subtaskCheckBox.setOnClickListener {
-                val pos = bindingAdapterPosition
-                if (pos != RecyclerView.NO_POSITION) onCycleState(pos)
+            val context = binding.root.context
+            val stateLabel = when (subtask.state) {
+                SubtaskState.TODO -> context.getString(R.string.subtask_state_todo)
+                SubtaskState.DONE -> context.getString(R.string.subtask_state_done)
+                SubtaskState.SKIPPED -> context.getString(R.string.subtask_state_skipped)
             }
+            // Announce tri-state status to TalkBack on the single clickable row target
+            ViewCompat.setStateDescription(binding.root, stateLabel)
+            binding.root.contentDescription = context.getString(
+                R.string.cd_subtask_row_format,
+                subtask.title,
+                stateLabel
+            )
+            binding.deleteSubtaskButton.contentDescription = context.getString(
+                R.string.cd_delete_subtask_named,
+                subtask.title
+            )
+
             binding.root.setOnClickListener {
                 val pos = bindingAdapterPosition
                 if (pos != RecyclerView.NO_POSITION) onCycleState(pos)

@@ -17,6 +17,7 @@ import com.example.doyouremember.data.TimeRange
 import com.example.doyouremember.data.TimeRangePreferences
 import com.example.doyouremember.location.LocationReminderManager
 import com.example.doyouremember.notifications.ReminderNotificationHelper
+import com.example.doyouremember.notifications.ReminderScheduler
 import com.example.doyouremember.notifications.ReminderWorker
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -252,76 +253,11 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun syncReminderForTask(task: Task, isExplicitSave: Boolean) {
-        if (task.id <= 0L || task.isDone) {
-            ReminderWorker.cancel(appContext, task.id)
-            LocationReminderManager.cancelLocationReminders(appContext, task.id)
-            return
-        }
-
-        val hasLocationPins = task.locationPins.isNotEmpty()
-        if (hasLocationPins) {
-            LocationReminderManager.syncLocationReminders(appContext, task, isExplicitSave = isExplicitSave)
-        } else {
-            LocationReminderManager.cancelLocationReminders(appContext, task.id)
-        }
-
-        val nowMillis = System.currentTimeMillis()
-        val triggerAtMillis = timeRangePreferences.computeTriggerAtMillis(
-            dueAtMillis = task.dueAtMillis,
-            timeRange = task.timeRange,
-            nowMillis = nowMillis,
-            createdAtMillis = task.createdAtMillis
+        ReminderScheduler.sync(
+            context = appContext,
+            task = task,
+            timeRangePreferences = timeRangePreferences,
+            isExplicitSave = isExplicitSave
         )
-        if (triggerAtMillis == null) {
-            ReminderWorker.cancelWorkOnly(appContext, task.id)
-            if (task.isPersistent && !hasLocationPins) {
-                if (isExplicitSave || !ReminderNotificationHelper.isNotificationActive(appContext, task.id)) {
-                    ReminderNotificationHelper.showReminder(
-                        context = appContext,
-                        taskId = task.id,
-                        title = task.title,
-                        isPersistent = true,
-                        alertMode = if (isExplicitSave) task.alertMode else AlertMode.DEFAULT,
-                        isSilentRepost = !isExplicitSave
-                    )
-                }
-            } else if (!hasLocationPins) {
-                ReminderNotificationHelper.cancelNotification(appContext, task.id)
-            }
-        } else if (triggerAtMillis <= nowMillis) {
-            ReminderWorker.cancelWorkOnly(appContext, task.id)
-            // Fire immediately on explicit save only for active time-range blocks or persistent tasks
-            if (isExplicitSave && (task.timeRange != TimeRange.NONE || task.isPersistent)) {
-                ReminderNotificationHelper.showReminder(
-                    context = appContext,
-                    taskId = task.id,
-                    title = task.title,
-                    isPersistent = task.isPersistent,
-                    alertMode = task.alertMode
-                )
-            } else if (task.isPersistent && !ReminderNotificationHelper.isNotificationActive(appContext, task.id)) {
-                // Re-pin missing persistent notifications silently on launch/sync without sounding again
-                ReminderNotificationHelper.showReminder(
-                    context = appContext,
-                    taskId = task.id,
-                    title = task.title,
-                    isPersistent = true,
-                    alertMode = AlertMode.DEFAULT,
-                    isSilentRepost = true
-                )
-            }
-        } else {
-            if (!hasLocationPins) {
-                ReminderNotificationHelper.cancelNotification(appContext, task.id)
-            }
-            ReminderWorker.schedule(
-                context = appContext,
-                taskId = task.id,
-                title = task.title,
-                triggerAtMillis = triggerAtMillis,
-                isPersistent = task.isPersistent,
-                alertMode = task.alertMode
-            )
-        }
     }
 }

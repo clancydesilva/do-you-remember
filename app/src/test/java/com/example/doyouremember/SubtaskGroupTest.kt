@@ -64,4 +64,19 @@ class SubtaskGroupTest {
         assertEquals(2, afterCycle.subtasks.size)
         assertTrue(afterCycle.subtasks.all { it.state == SubtaskState.TODO })
     }
+
+    @Test
+    fun subtaskSerializationSanitizesDelimitersAndPreservesDuplicates() {
+        val items = listOf(
+            Subtask("Milk | 2L; skim", SubtaskState.DONE),
+            Subtask("Bread", SubtaskState.TODO),
+            Subtask("Bread", SubtaskState.SKIPPED)
+        )
+        val restored = Subtask.deserializeList(Subtask.serializeList(items))
+        assertEquals(3, restored.size)
+        assertEquals("Milk   2L  skim", restored[0].title)
+        assertEquals(SubtaskState.DONE, restored[0].state)
+        assertEquals(SubtaskState.TODO, restored[1].state)
+        assertEquals(SubtaskState.SKIPPED, restored[2].state)
+    }
 }

@@ -182,6 +182,7 @@ class TaskEditFragment : Fragment() {
     }
 
     private fun showDatePicker() {
+        val hadExistingDue = selectedDueAtMillis != null
         val calendar = Calendar.getInstance().apply {
             selectedDueAtMillis?.let { timeInMillis = it }
         }
@@ -191,7 +192,13 @@ class TaskEditFragment : Fragment() {
                 calendar.set(Calendar.YEAR, year)
                 calendar.set(Calendar.MONTH, month)
                 calendar.set(Calendar.DAY_OF_MONTH, dayOfMonth)
+                // Default new date-only selections to 09:00 instead of inheriting the current wall-clock minute
+                if (!hadExistingDue) {
+                    calendar.set(Calendar.HOUR_OF_DAY, 9)
+                    calendar.set(Calendar.MINUTE, 0)
+                }
                 calendar.set(Calendar.SECOND, 0)
+                calendar.set(Calendar.MILLISECOND, 0)
                 selectedDueAtMillis = calendar.timeInMillis
                 updateDateTimeLabel()
             },
@@ -211,6 +218,7 @@ class TaskEditFragment : Fragment() {
                 calendar.set(Calendar.HOUR_OF_DAY, hourOfDay)
                 calendar.set(Calendar.MINUTE, minute)
                 calendar.set(Calendar.SECOND, 0)
+                calendar.set(Calendar.MILLISECOND, 0)
                 selectedDueAtMillis = calendar.timeInMillis
                 updateDateTimeLabel()
             },

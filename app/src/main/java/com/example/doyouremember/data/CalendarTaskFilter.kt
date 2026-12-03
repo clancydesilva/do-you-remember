@@ -55,9 +55,14 @@ object CalendarTaskFilter {
         return false
     }
 
-    // Default 09:00 timestamp on the chosen calendar day when creating a new task from the Calendar tab
-    fun defaultPresetMillisForDate(year: Int, month: Int, dayOfMonth: Int): Long {
-        return Calendar.getInstance().apply {
+    // Default 09:00 timestamp on the chosen calendar day, bumped to next hour if today's 09:00 has passed
+    fun defaultPresetMillisForDate(
+        year: Int,
+        month: Int,
+        dayOfMonth: Int,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Long {
+        val preset = Calendar.getInstance().apply {
             set(Calendar.YEAR, year)
             set(Calendar.MONTH, month)
             set(Calendar.DAY_OF_MONTH, dayOfMonth)
@@ -65,7 +70,22 @@ object CalendarTaskFilter {
             set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
+        }
+        val nowCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
+        val isToday = nowCal.get(Calendar.YEAR) == year &&
+            nowCal.get(Calendar.MONTH) == month &&
+            nowCal.get(Calendar.DAY_OF_MONTH) == dayOfMonth
+        if (isToday && preset.timeInMillis <= nowMillis) {
+            val nextHour = nowCal.get(Calendar.HOUR_OF_DAY) + 1
+            if (nextHour <= 23) {
+                preset.set(Calendar.HOUR_OF_DAY, nextHour)
+                preset.set(Calendar.MINUTE, 0)
+            } else {
+                preset.set(Calendar.HOUR_OF_DAY, 23)
+                preset.set(Calendar.MINUTE, 59)
+            }
+        }
+        return preset.timeInMillis
     }
 
     fun startOfDayMillis(year: Int, month: Int, dayOfMonth: Int): Long {

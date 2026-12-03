@@ -281,7 +281,8 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
             }
         } else if (triggerAtMillis <= nowMillis) {
             cancelWorkManagerOnly(task.id)
-            if (isExplicitSave) {
+            // Fire immediately on explicit save only for active time-range blocks or persistent tasks
+            if (isExplicitSave && (task.timeRange != TimeRange.NONE || task.isPersistent)) {
                 ReminderNotificationHelper.showReminder(
                     context = appContext,
                     taskId = task.id,

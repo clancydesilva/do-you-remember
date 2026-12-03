@@ -251,7 +251,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
 
         val hasLocationPins = task.locationPins.isNotEmpty()
         if (hasLocationPins) {
-            LocationReminderManager.syncLocationReminders(appContext, task)
+            LocationReminderManager.syncLocationReminders(appContext, task, isExplicitSave = isExplicitSave)
         } else {
             LocationReminderManager.cancelLocationReminders(appContext, task.id)
         }

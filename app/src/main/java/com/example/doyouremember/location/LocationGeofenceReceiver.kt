@@ -3,8 +3,8 @@ package com.example.doyouremember.location
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import com.example.doyouremember.data.TaskDatabase
-import com.example.doyouremember.notifications.ReminderNotificationHelper
 import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofencingEvent
 import com.google.android.gms.location.LocationResult
@@ -12,7 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-// BroadcastReceiver handling both balanced-power location updates and circular Geofence transitions
+// BroadcastReceiver handling both balanced-power location updates and circular Geofence ENTER events
 class LocationGeofenceReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -45,37 +45,39 @@ class LocationGeofenceReceiver : BroadcastReceiver() {
                     }
                 }
 
-                // 2. Handle OS GeofencingEvent transitions
-                if (geofencingEvent != null && !geofencingEvent.hasError()) {
-                    val transition = geofencingEvent.geofenceTransition
-                    if (transition == Geofence.GEOFENCE_TRANSITION_ENTER ||
-                        transition == Geofence.GEOFENCE_TRANSITION_DWELL
-                    ) {
+                // 2. Handle OS GeofencingEvent ENTER transitions using the same cooldown gate
+                if (geofencingEvent != null) {
+                    if (geofencingEvent.hasError()) {
+                        Log.e(TAG, "GeofencingEvent error code: ${geofencingEvent.errorCode}")
+                    } else if (geofencingEvent.geofenceTransition == Geofence.GEOFENCE_TRANSITION_ENTER) {
                         val taskIds = geofencingEvent.triggeringGeofences.orEmpty()
                             .mapNotNull { LocationReminderManager.extractTaskIdFromRequestId(it.requestId) }
                             .distinct()
 
                         for (taskId in taskIds) {
                             val task = taskDao.getTaskById(taskId)
-                            if (task != null && !task.isDone) {
+                            if (task != null && !task.isDone && task.locationPins.isNotEmpty()) {
                                 val label = task.locationQuery?.takeIf { it.isNotBlank() }
                                     ?: task.locationPins.firstOrNull()?.name
                                     ?: "pinned location"
-                                ReminderNotificationHelper.showReminder(
+                                LocationReminderManager.notifyWithCooldown(
                                     context = context,
-                                    taskId = task.id,
-                                    title = task.title,
-                                    isPersistent = task.isPersistent,
-                                    alertMode = task.alertMode,
-                                    locationSubtitle = "Near $label (${task.locationRadiusMeters}m)"
+                                    task = task,
+                                    locationLabel = label
                                 )
                             }
                         }
                     }
                 }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error handling location broadcast", e)
             } finally {
                 pendingResult.finish()
             }
         }
+    }
+
+    companion object {
+        private const val TAG = "LocationGeofenceReceiver"
     }
 }

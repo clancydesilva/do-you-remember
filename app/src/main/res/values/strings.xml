@@ -72,6 +72,7 @@
     <string name="location_searching_status">Searching...</string>
     <string name="location_no_matches_found">No matches found</string>
     <string name="location_matches_pinned_format">%1$d pinned</string>
+    <string name="location_max_pins_reached">Maximum of %1$d pins reached</string>
     <string name="label_trigger_radius">Radius</string>
     <string name="radius_100m">100m</string>
     <string name="radius_250m">250m</string>

@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -38,13 +39,18 @@ class LocationPickerFragment : Fragment() {
 
     private var userLat: Double = 53.3498
     private var userLng: Double = -6.2603
+
+    // Volatile because WebView's JavaBridge thread writes these while the main thread reads them
+    @Volatile
     private var mapCenterLat: Double = 53.3498
+    @Volatile
     private var mapCenterLng: Double = -6.2603
     private var hasLiveUserLocation: Boolean = false
     private var currentQuery: String = ""
     private var matchedPins: MutableList<LocationPin> = mutableListOf()
     private var mapLoaded: Boolean = false
     private var waitingForSettingsReturn: Boolean = false
+    private var promptedBackgroundThisSession: Boolean = false
 
     private val foregroundLocationLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
@@ -135,15 +141,19 @@ class LocationPickerFragment : Fragment() {
         return hasFine || hasCoarse
     }
 
+    // Configures the local Leaflet WebView with file/content access disabled and JS bridge wired
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupInteractiveMap() {
         binding.locationMapWebView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
+            allowFileAccess = false
+            allowContentAccess = false
         }
-        binding.locationMapWebView.addJavascriptInterface(MapTapBridge(), "AndroidMapBridge")
+        binding.locationMapWebView.addJavascriptInterface(MapTapBridge(), JS_BRIDGE_NAME)
         binding.locationMapWebView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: android.webkit.WebView?, url: String?) {
+                if (_binding == null) return
                 mapLoaded = true
                 binding.locationMapWebView.evaluateJavascript(
                     "setCenter($userLat, $userLng, $hasLiveUserLocation);",
@@ -152,8 +162,9 @@ class LocationPickerFragment : Fragment() {
                 renderPinsOnMap()
             }
         }
+        // Load bundled local Leaflet assets so no third-party JS CDN is executed
         binding.locationMapWebView.loadDataWithBaseURL(
-            "https://arcgisonline.com",
+            "file:///android_asset/leaflet/",
             buildLeafletHtml(),
             "text/html",
             "UTF-8",
@@ -210,22 +221,33 @@ class LocationPickerFragment : Fragment() {
             .show()
     }
 
+    // Opens system App Settings only if an Activity can handle the implicit intent
     private fun openAppLocationSettings() {
-        waitingForSettingsReturn = true
         val intent = Intent(
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
             Uri.fromParts("package", requireContext().packageName, null)
         )
-        startActivity(intent)
+        if (intent.resolveActivity(requireContext().packageManager) != null) {
+            waitingForSettingsReturn = true
+            runCatching { startActivity(intent) }.onFailure { error ->
+                waitingForSettingsReturn = false
+                Log.w(TAG, "Unable to open app location settings", error)
+            }
+        } else {
+            Log.w(TAG, "No settings activity resolved for ACTION_APPLICATION_DETAILS_SETTINGS")
+        }
     }
 
+    // Prompts for background location at most once per picker session on Android 10+
     private fun promptBackgroundLocationIfNeeded() {
+        if (promptedBackgroundThisSession) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val hasBackground = ContextCompat.checkSelfPermission(
                 requireContext(),
                 Manifest.permission.ACCESS_BACKGROUND_LOCATION
             ) == PackageManager.PERMISSION_GRANTED
             if (!hasBackground) {
+                promptedBackgroundThisSession = true
                 AlertDialog.Builder(requireContext())
                     .setTitle(R.string.dialog_bg_location_title)
                     .setMessage(R.string.dialog_bg_location_message)
@@ -334,6 +356,15 @@ class LocationPickerFragment : Fragment() {
         fun onMapTapped(lat: Double, lng: Double) {
             activity?.runOnUiThread {
                 if (_binding == null) return@runOnUiThread
+                // Enforce the 10-pin geofence cap per task so all pins remain trackable and removable
+                if (matchedPins.size >= MAX_PINS) {
+                    binding.locationMatchStatusText.visibility = View.VISIBLE
+                    binding.locationMatchStatusText.text = getString(
+                        R.string.location_max_pins_reached,
+                        MAX_PINS
+                    )
+                    return@runOnUiThread
+                }
                 val label = currentQuery.ifBlank { "Pin" }
                 matchedPins.add(LocationPin(name = label, latitude = lat, longitude = lng))
                 binding.locationMatchStatusText.visibility = View.VISIBLE
@@ -357,8 +388,8 @@ class LocationPickerFragment : Fragment() {
         <html>
         <head>
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-            <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+            <link rel="stylesheet" href="leaflet.css" />
+            <script src="leaflet.js"></script>
             <style>html, body, #map { height: 100%; margin: 0; padding: 0; }</style>
         </head>
         <body>
@@ -367,7 +398,7 @@ class LocationPickerFragment : Fragment() {
                 var map = L.map('map').setView([53.3498, -6.2603], 13);
                 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
                     maxZoom: 19,
-                    attribution: 'Esri'
+                    attribution: 'Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, OpenStreetMap'
                 }).addTo(map);
                 var userLayer = L.layerGroup().addTo(map);
                 var layerGroup = L.layerGroup().addTo(map);
@@ -392,7 +423,10 @@ class LocationPickerFragment : Fragment() {
                     var bounds = [];
                     for (var i = 0; i < pins.length; i++) {
                         var p = pins[i];
-                        var m = L.marker([p.lat, p.lng]).bindPopup(p.name).addTo(layerGroup);
+                        // Use a text node rather than raw HTML to prevent HTML/JS injection from remote place names
+                        var popupNode = document.createElement('div');
+                        popupNode.textContent = p.name || '';
+                        var m = L.marker([p.lat, p.lng]).bindPopup(popupNode).addTo(layerGroup);
                         if (pins.length === 1) { m.openPopup(); }
                         L.circle([p.lat, p.lng], { radius: radiusMeters, color: '#3F51B5' }).addTo(layerGroup);
                         bounds.push([p.lat, p.lng]);
@@ -418,11 +452,24 @@ class LocationPickerFragment : Fragment() {
     """.trimIndent()
 
     override fun onDestroyView() {
+        // Release WebView and detach JS bridge to prevent Fragment/Activity leaks
+        _binding?.locationMapWebView?.apply {
+            removeJavascriptInterface(JS_BRIDGE_NAME)
+            stopLoading()
+            webViewClient = WebViewClient()
+            loadUrl("about:blank")
+            clearHistory()
+            destroy()
+        }
+        mapLoaded = false
         super.onDestroyView()
         _binding = null
     }
 
     companion object {
+        private const val TAG = "LocationPickerFragment"
+        private const val JS_BRIDGE_NAME = "AndroidMapBridge"
+        private const val MAX_PINS = 10
         const val RESULT_LOCATION_QUERY = "result_location_query"
         const val RESULT_LOCATION_PINS = "result_location_pins"
         const val RESULT_LOCATION_RADIUS = "result_location_radius"

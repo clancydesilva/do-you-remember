@@ -34,11 +34,6 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
 
     val tasks: LiveData<List<Task>> = taskDao.getAllTasks()
 
-    val remainingCountText: LiveData<String> = tasks.map { list ->
-        val remaining = list.count { !it.isDone }
-        if (remaining == 1) "1 task remaining" else "$remaining tasks remaining"
-    }
-
     val hasCompletedTasks: LiveData<Boolean> = tasks.map { list ->
         list.any { it.isDone }
     }
@@ -278,7 +273,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
             createdAtMillis = task.createdAtMillis
         )
         if (triggerAtMillis == null) {
-            cancelWorkManagerOnly(task.id)
+            ReminderWorker.cancelWorkOnly(appContext, task.id)
             if (task.isPersistent && !hasLocationPins) {
                 if (isExplicitSave || !ReminderNotificationHelper.isNotificationActive(appContext, task.id)) {
                     ReminderNotificationHelper.showReminder(
@@ -294,7 +289,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                 ReminderNotificationHelper.cancelNotification(appContext, task.id)
             }
         } else if (triggerAtMillis <= nowMillis) {
-            cancelWorkManagerOnly(task.id)
+            ReminderWorker.cancelWorkOnly(appContext, task.id)
             // Fire immediately on explicit save only for active time-range blocks or persistent tasks
             if (isExplicitSave && (task.timeRange != TimeRange.NONE || task.isPersistent)) {
                 ReminderNotificationHelper.showReminder(
@@ -328,10 +323,5 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                 alertMode = task.alertMode
             )
         }
-    }
-
-    private fun cancelWorkManagerOnly(taskId: Long) {
-        androidx.work.WorkManager.getInstance(appContext)
-            .cancelUniqueWork("task_reminder_$taskId")
     }
 }

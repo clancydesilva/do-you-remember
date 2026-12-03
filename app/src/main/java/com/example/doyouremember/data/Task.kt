@@ -29,10 +29,10 @@ enum class AlertMode(val displayName: String) {
 }
 
 // Tri-state status for a subtask inside a grouped checklist: Unticked -> Ticked -> Hyphen/Skipped -> Unticked
-enum class SubtaskState(val symbol: String, val statusLabel: String) {
-    TODO("[ ]", "Tap box to tick"),
-    DONE("[v]", "Ticked (tap box for -)"),
-    SKIPPED("[-]", "Skipped / not needed (tap to untick)");
+enum class SubtaskState {
+    TODO,
+    DONE,
+    SKIPPED;
 
     // Both DONE (ticked) and SKIPPED (hyphen) count as resolved toward completing the group
     val isResolved: Boolean

@@ -3,9 +3,10 @@ package com.example.doyouremember.location
 import android.content.Context
 import android.location.Address
 import android.location.Geocoder
-import com.example.doyouremember.R
+import android.util.Log
 import com.example.doyouremember.data.LocationPin
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -21,6 +22,13 @@ import kotlin.math.sqrt
 // Resolves exact street addresses, Irish Eircodes, and nearby multi-pin store chains
 object LocationSearchHelper {
 
+    private const val TAG = "LocationSearchHelper"
+    private const val USER_AGENT = "DoYouRememberAndroidApp/0.1 (College Mobile App Design Project)"
+    private const val NOMINATIM_MIN_INTERVAL_MILLIS = 1_100L
+
+    @Volatile
+    private var lastNominatimRequestMillis: Long = 0L
+
     // Matches Irish Eircodes with or without space (including D6W routing key)
     private val EIRCODE_REGEX = Regex("^[A-Za-z][0-9][0-9Ww]\\s?[0-9A-Za-z]{4}$")
 
@@ -33,14 +41,7 @@ object LocationSearchHelper {
         val query = rawQuery.trim()
         if (query.isEmpty()) return@withContext emptyList()
 
-        // 1. Google Places API if optional key is present
-        val apiKey = runCatching { context.getString(R.string.google_maps_api_key).trim() }.getOrDefault("")
-        if (apiKey.isNotEmpty()) {
-            val placesResults = searchGooglePlaces(query, centerLat, centerLng, apiKey)
-            if (placesResults.isNotEmpty()) return@withContext placesResults
-        }
-
-        // 2. Exact Eircode or street address (e.g. "D02 X285", "14 Main Street, Swords")
+        // 1. Exact Eircode or street address (e.g. "D02 X285", "14 Main Street, Swords")
         val normalizedEircode = formatEircodeIfApplicable(query)
         val looksLikeAddress = normalizedEircode != null ||
             query.first().isDigit() ||
@@ -56,7 +57,7 @@ object LocationSearchHelper {
             if (nominatimUnbounded.isNotEmpty()) return@withContext deduplicatePins(nominatimUnbounded)
         }
 
-        // 3. Place / store chain search (e.g. "Dunnes", "Tesco", "Pharmacy") bounded near map center
+        // 2. Place / store chain search bounded near map center
         val combinedLocal = mutableListOf<LocationPin>()
         combinedLocal.addAll(searchOpenStreetMap(query, centerLat, centerLng, bounded = true))
         combinedLocal.addAll(
@@ -71,7 +72,7 @@ object LocationSearchHelper {
             .take(10)
         if (uniqueLocal.isNotEmpty()) return@withContext uniqueLocal
 
-        // 4. Nationwide / global fallback when searching a town or address far from the current map view
+        // 3. Nationwide / global fallback when searching a town or address far from the current map view
         val fallback = mutableListOf<LocationPin>()
         fallback.addAll(searchAndroidGeocoder(context, query, centerLat, centerLng, bounded = false))
         if (fallback.isEmpty()) {
@@ -135,14 +136,23 @@ object LocationSearchHelper {
             val label = fullLine ?: addr.featureName ?: addr.thoroughfare ?: query
             LocationPin(name = label, latitude = addr.latitude, longitude = addr.longitude)
         }
+    }.onFailure { e ->
+        Log.w(TAG, "Android Geocoder lookup failed for '$query'", e)
     }.getOrDefault(emptyList())
 
-    private fun searchOpenStreetMap(
+    // Executes a throttled Nominatim lookup respecting its 1 request/second fair-use limit
+    private suspend fun searchOpenStreetMap(
         query: String,
         centerLat: Double,
         centerLng: Double,
         bounded: Boolean
-    ): List<LocationPin> = runCatching {
+    ): List<LocationPin> {
+        val elapsed = System.currentTimeMillis() - lastNominatimRequestMillis
+        if (elapsed in 0 until NOMINATIM_MIN_INTERVAL_MILLIS) {
+            delay(NOMINATIM_MIN_INTERVAL_MILLIS - elapsed)
+        }
+        lastNominatimRequestMillis = System.currentTimeMillis()
+
         val encoded = URLEncoder.encode(query, "UTF-8")
         val delta = 0.20 // ~20km box around current map center
         val left = centerLng - delta
@@ -150,107 +160,92 @@ object LocationSearchHelper {
         val top = centerLat + delta
         val bottom = centerLat - delta
         val boundedFlag = if (bounded) 1 else 0
-        val url = URL(
-            "https://nominatim.openstreetmap.org/search?format=json&addressdetails=1" +
-                "&q=$encoded&limit=10&viewbox=$left,$top,$right,$bottom&bounded=$boundedFlag"
-        )
-        val conn = (url.openConnection() as HttpURLConnection).apply {
-            setRequestProperty("User-Agent", "DoYouRememberAndroidApp/0.1 (https://doyouremember.example.com)")
-            connectTimeout = 5000
-            readTimeout = 5000
-        }
-        val body = conn.inputStream.bufferedReader().use { it.readText() }
-        val array = JSONArray(body)
-        val pins = mutableListOf<LocationPin>()
-        for (i in 0 until minOf(array.length(), 10)) {
-            val obj = array.getJSONObject(i)
-            val displayName = obj.optString("display_name", query)
-                .split(",")
-                .map { it.trim() }
-                .take(3)
-                .joinToString(", ")
-            val lat = obj.optString("lat").toDoubleOrNull() ?: continue
-            val lon = obj.optString("lon").toDoubleOrNull() ?: continue
-            pins.add(LocationPin(name = displayName, latitude = lat, longitude = lon))
-        }
-        pins
-    }.getOrDefault(emptyList())
+        val urlString = "https://nominatim.openstreetmap.org/search?format=json&addressdetails=1" +
+            "&q=$encoded&limit=10&viewbox=$left,$top,$right,$bottom&bounded=$boundedFlag"
+
+        val body = fetchJson(urlString, "Nominatim") ?: return emptyList()
+        return runCatching {
+            val array = JSONArray(body)
+            val pins = mutableListOf<LocationPin>()
+            for (i in 0 until minOf(array.length(), 10)) {
+                val obj = array.getJSONObject(i)
+                val displayName = obj.optString("display_name", query)
+                    .split(",")
+                    .map { it.trim() }
+                    .take(3)
+                    .joinToString(", ")
+                val lat = obj.optString("lat").toDoubleOrNull() ?: continue
+                val lon = obj.optString("lon").toDoubleOrNull() ?: continue
+                pins.add(LocationPin(name = displayName, latitude = lat, longitude = lon))
+            }
+            pins
+        }.onFailure { e ->
+            Log.w(TAG, "Failed to parse Nominatim JSON", e)
+        }.getOrDefault(emptyList())
+    }
 
     private fun searchPhoton(
         query: String,
         centerLat: Double,
         centerLng: Double
-    ): List<LocationPin> = runCatching {
+    ): List<LocationPin> {
         val encoded = URLEncoder.encode(query, "UTF-8")
-        val url = URL(
-            "https://photon.komoot.io/api/?q=$encoded&lat=$centerLat&lon=$centerLng&limit=10"
-        )
-        val conn = (url.openConnection() as HttpURLConnection).apply {
-            setRequestProperty("User-Agent", "DoYouRememberAndroidApp/0.1 (https://doyouremember.example.com)")
-            connectTimeout = 5000
-            readTimeout = 5000
-        }
-        val body = conn.inputStream.bufferedReader().use { it.readText() }
-        val features = JSONObject(body).optJSONArray("features") ?: return emptyList()
-        val pins = mutableListOf<LocationPin>()
-        for (i in 0 until minOf(features.length(), 10)) {
-            val feature = features.getJSONObject(i)
-            val props = feature.optJSONObject("properties")
-            val houseNumber = props?.optString("housenumber").orEmpty()
-            val street = props?.optString("street").orEmpty()
-            val name = props?.optString("name").orEmpty()
-            val city = props?.optString("city") ?: props?.optString("locality") ?: ""
-            val primary = when {
-                name.isNotBlank() -> name
-                houseNumber.isNotBlank() && street.isNotBlank() -> "$houseNumber $street"
-                street.isNotBlank() -> street
-                else -> query
+        val urlString = "https://photon.komoot.io/api/?q=$encoded&lat=$centerLat&lon=$centerLng&limit=10"
+        val body = fetchJson(urlString, "Photon") ?: return emptyList()
+        return runCatching {
+            val features = JSONObject(body).optJSONArray("features") ?: return emptyList()
+            val pins = mutableListOf<LocationPin>()
+            for (i in 0 until minOf(features.length(), 10)) {
+                val feature = features.getJSONObject(i)
+                val props = feature.optJSONObject("properties")
+                val houseNumber = props?.optString("housenumber").orEmpty()
+                val street = props?.optString("street").orEmpty()
+                val name = props?.optString("name").orEmpty()
+                val city = props?.optString("city") ?: props?.optString("locality") ?: ""
+                val primary = when {
+                    name.isNotBlank() -> name
+                    houseNumber.isNotBlank() && street.isNotBlank() -> "$houseNumber $street"
+                    street.isNotBlank() -> street
+                    else -> query
+                }
+                val label = listOf(primary, street.takeIf { it != primary }, city)
+                    .filter { !it.isNullOrBlank() }
+                    .joinToString(", ")
+                val coords = feature.optJSONObject("geometry")?.optJSONArray("coordinates") ?: continue
+                if (coords.length() >= 2) {
+                    val lng = coords.getDouble(0)
+                    val lat = coords.getDouble(1)
+                    pins.add(LocationPin(name = label, latitude = lat, longitude = lng))
+                }
             }
-            val label = listOf(primary, street.takeIf { it != primary }, city)
-                .filter { !it.isNullOrBlank() }
-                .joinToString(", ")
-            val coords = feature.optJSONObject("geometry")?.optJSONArray("coordinates") ?: continue
-            if (coords.length() >= 2) {
-                val lng = coords.getDouble(0)
-                val lat = coords.getDouble(1)
-                pins.add(LocationPin(name = label, latitude = lat, longitude = lng))
-            }
-        }
-        pins
-    }.getOrDefault(emptyList())
+            pins
+        }.onFailure { e ->
+            Log.w(TAG, "Failed to parse Photon JSON", e)
+        }.getOrDefault(emptyList())
+    }
 
-    private fun searchGooglePlaces(
-        query: String,
-        centerLat: Double,
-        centerLng: Double,
-        apiKey: String
-    ): List<LocationPin> = runCatching {
-        val encoded = URLEncoder.encode(query, "UTF-8")
-        val url = URL(
-            "https://maps.googleapis.com/maps/api/place/textsearch/json" +
-                "?query=$encoded&location=$centerLat,$centerLng&radius=5000&key=$apiKey"
-        )
-        val conn = (url.openConnection() as HttpURLConnection).apply {
-            connectTimeout = 5000
-            readTimeout = 5000
+    // Shared HTTP GET helper checking 2xx status, logging failures, and always disconnecting
+    private fun fetchJson(urlString: String, provider: String): String? {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
+                setRequestProperty("User-Agent", USER_AGENT)
+                connectTimeout = 5000
+                readTimeout = 5000
+            }
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                Log.w(TAG, "$provider HTTP error: $code")
+                return null
+            }
+            conn.inputStream.bufferedReader().use { it.readText() }
+        } catch (e: Exception) {
+            Log.w(TAG, "$provider network request failed", e)
+            null
+        } finally {
+            conn?.disconnect()
         }
-        val body = conn.inputStream.bufferedReader().use { it.readText() }
-        val results = JSONObject(body).optJSONArray("results") ?: return emptyList()
-        val pins = mutableListOf<LocationPin>()
-        for (i in 0 until minOf(results.length(), 10)) {
-            val item = results.getJSONObject(i)
-            val name = item.optString("name", query)
-            val loc = item.optJSONObject("geometry")?.optJSONObject("location") ?: continue
-            pins.add(
-                LocationPin(
-                    name = name,
-                    latitude = loc.getDouble("lat"),
-                    longitude = loc.getDouble("lng")
-                )
-            )
-        }
-        pins
-    }.getOrDefault(emptyList())
+    }
 
     fun findNearestPinWithinRadius(
         userLat: Double,

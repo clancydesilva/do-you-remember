@@ -1,20 +1,9 @@
-import java.util.Properties
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("com.google.devtools.ksp")
     id("androidx.navigation.safeargs.kotlin")
 }
-
-// Load optional MAPS_API_KEY from local.properties without committing secrets to version control
-val localProps = Properties().apply {
-    val file = rootProject.file("local.properties")
-    if (file.exists()) {
-        file.inputStream().use { load(it) }
-    }
-}
-val mapsApiKey: String = localProps.getProperty("MAPS_API_KEY", "")
 
 android {
     namespace = "com.example.doyouremember"
@@ -28,8 +17,6 @@ android {
         versionName = "0.1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
-        resValue("string", "google_maps_api_key", mapsApiKey)
     }
 
     buildFeatures {
@@ -69,8 +56,7 @@ dependencies {
     // WorkManager for background timed and time-range notifications
     implementation("androidx.work:work-runtime-ktx:2.9.1")
 
-    // Google Maps and Play Services Location for multi-pin search and radius geofencing
-    implementation("com.google.android.gms:play-services-maps:19.0.0")
+    // Play Services Location for fused location and circular geofencing
     implementation("com.google.android.gms:play-services-location:21.3.0")
 
     // Testing

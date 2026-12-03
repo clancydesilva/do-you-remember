@@ -69,9 +69,16 @@ class ReminderWorker(
             )
         }
 
+        // Cancels only pending WorkManager work without clearing an active status-bar notification
+        fun cancelWorkOnly(context: Context, taskId: Long) {
+            if (taskId > 0L) {
+                WorkManager.getInstance(context).cancelUniqueWork(uniqueWorkName(taskId))
+            }
+        }
+
         // Cancels any pending background reminder and clears any displayed notification for the task
         fun cancel(context: Context, taskId: Long) {
-            WorkManager.getInstance(context).cancelUniqueWork(uniqueWorkName(taskId))
+            cancelWorkOnly(context, taskId)
             ReminderNotificationHelper.cancelNotification(context, taskId)
         }
 

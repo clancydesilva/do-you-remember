@@ -25,7 +25,6 @@
     <string name="label_optional_subtasks">Subtasks</string>
     <string name="hint_add_subtask">Add item</string>
     <string name="action_add_item">Add</string>
-    <string name="no_subtasks_added">None</string>
     <string name="group_progress_summary_format">%1$d / %2$d</string>
     <string name="action_edit_group_settings">Edit</string>
     <string name="cd_cycle_subtask_state">Cycle subtask state</string>
@@ -33,7 +32,6 @@
 
     <!-- Add / Edit Task Screen -->
     <string name="title_task_edit">Task</string>
-    <string name="label_task_title">Title</string>
     <string name="hint_task_title">Task title</string>
     <string name="label_optional_date_time">Schedule</string>
     <string name="no_date_time_selected">None</string>
@@ -73,7 +71,6 @@
     <string name="location_no_matches_found">No matches found</string>
     <string name="location_matches_pinned_format">%1$d pinned</string>
     <string name="location_max_pins_reached">Maximum of %1$d pins reached</string>
-    <string name="label_trigger_radius">Radius</string>
     <string name="radius_100m">100m</string>
     <string name="radius_250m">250m</string>
     <string name="radius_500m">500m</string>

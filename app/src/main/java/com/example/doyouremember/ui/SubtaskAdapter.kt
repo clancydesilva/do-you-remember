@@ -11,20 +11,27 @@ import com.example.doyouremember.data.Subtask
 import com.example.doyouremember.data.SubtaskState
 import com.example.doyouremember.databinding.ItemSubtaskBinding
 
+// Indexed wrapper so DiffUtil distinguishes duplicate subtask titles by stable position
+data class IndexedSubtask(
+    val index: Int,
+    val subtask: Subtask
+)
+
 // RecyclerView ListAdapter rendering subtasks with standard Android unchecked, checked, and indeterminate (-) icons
 class SubtaskAdapter(
     private val onCycleState: (Int) -> Unit,
     private val onDeleteSubtask: (Int) -> Unit
-) : ListAdapter<Subtask, SubtaskAdapter.SubtaskViewHolder>(SubtaskDiffCallback) {
+) : ListAdapter<IndexedSubtask, SubtaskAdapter.SubtaskViewHolder>(SubtaskDiffCallback) {
 
     class SubtaskViewHolder(private val binding: ItemSubtaskBinding) :
         RecyclerView.ViewHolder(binding.root) {
 
         fun bind(
-            subtask: Subtask,
+            item: IndexedSubtask,
             onCycleState: (Int) -> Unit,
             onDeleteSubtask: (Int) -> Unit
         ) {
+            val subtask = item.subtask
             val iconRes = when (subtask.state) {
                 SubtaskState.TODO -> R.drawable.ic_checkbox_unchecked
                 SubtaskState.DONE -> R.drawable.ic_checkbox_checked
@@ -65,11 +72,11 @@ class SubtaskAdapter(
         holder.bind(getItem(position), onCycleState, onDeleteSubtask)
     }
 
-    private object SubtaskDiffCallback : DiffUtil.ItemCallback<Subtask>() {
-        override fun areItemsTheSame(oldItem: Subtask, newItem: Subtask): Boolean =
-            oldItem.title == newItem.title
+    private object SubtaskDiffCallback : DiffUtil.ItemCallback<IndexedSubtask>() {
+        override fun areItemsTheSame(oldItem: IndexedSubtask, newItem: IndexedSubtask): Boolean =
+            oldItem.index == newItem.index
 
-        override fun areContentsTheSame(oldItem: Subtask, newItem: Subtask): Boolean =
+        override fun areContentsTheSame(oldItem: IndexedSubtask, newItem: IndexedSubtask): Boolean =
             oldItem == newItem
     }
 }

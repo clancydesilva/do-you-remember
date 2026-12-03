@@ -10,12 +10,18 @@ object TaskRecurrenceHelper {
     fun applyCompletionToggle(task: Task, nowMillis: Long = System.currentTimeMillis()): Task {
         val currentSubtasks = task.subtasks
 
-        // Non-recurring tasks toggle between done and not done, updating any child subtasks accordingly
+        // Non-recurring tasks toggle between done and not done; preserve SKIPPED subtasks when completing
         if (task.recurrence == Recurrence.NONE) {
             val nextDone = !task.isDone
             val updatedSubtasksSerialized = if (currentSubtasks.isNotEmpty()) {
-                val targetState = if (nextDone) SubtaskState.DONE else SubtaskState.TODO
-                Subtask.serializeList(currentSubtasks.map { it.copy(state = targetState) })
+                val updatedSubtasks = if (nextDone) {
+                    currentSubtasks.map { item ->
+                        if (item.state == SubtaskState.TODO) item.copy(state = SubtaskState.DONE) else item
+                    }
+                } else {
+                    currentSubtasks.map { it.copy(state = SubtaskState.TODO) }
+                }
+                Subtask.serializeList(updatedSubtasks)
             } else {
                 task.subtasksSerialized
             }

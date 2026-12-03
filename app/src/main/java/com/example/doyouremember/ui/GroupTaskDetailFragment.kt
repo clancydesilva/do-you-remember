@@ -66,7 +66,7 @@ class GroupTaskDetailFragment : Fragment() {
             if (task == null) return@observe
             binding.groupTitleText.text = task.title
             val subtasks = task.subtasks
-            adapter.submitList(subtasks)
+            adapter.submitList(subtasks.mapIndexed { index, subtask -> IndexedSubtask(index, subtask) })
 
             val resolvedCount = subtasks.count { it.state.isResolved }
             binding.groupProgressText.text = getString(

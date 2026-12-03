@@ -61,7 +61,7 @@ class CalendarFragment : Fragment() {
         )
 
         adapter = TaskAdapter(
-            onToggleDone = { task -> viewModel.toggleTaskDone(task) },
+            onToggleDone = { task -> viewModel.toggleTaskDone(task.id) },
             onItemClick = { task ->
                 if (task.subtasks.isNotEmpty()) {
                     val action = CalendarFragmentDirections
@@ -131,6 +131,13 @@ class CalendarFragment : Fragment() {
         )
         adapter.submitList(matching)
         binding.calendarEmptyText.visibility = if (matching.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::adapter.isInitialized) {
+            adapter.notifyDataSetChanged()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

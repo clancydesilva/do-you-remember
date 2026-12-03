@@ -19,6 +19,8 @@ import com.example.doyouremember.location.LocationReminderManager
 import com.example.doyouremember.notifications.ReminderNotificationHelper
 import com.example.doyouremember.notifications.ReminderWorker
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 // ViewModel managing UI task state, Room persistence, subtasks, WorkManager reminders, and location geofences
 class TaskViewModel(application: Application) : AndroidViewModel(application) {
@@ -26,6 +28,9 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     private val appContext = application.applicationContext
     private val taskDao: TaskDao = TaskDatabase.getInstance(appContext).taskDao()
     private val timeRangePreferences = TimeRangePreferences(appContext)
+
+    // Serializes read-modify-write task/subtask mutations so rapid taps cannot drop updates
+    private val taskMutationMutex = Mutex()
 
     val tasks: LiveData<List<Task>> = taskDao.getAllTasks()
 
@@ -128,33 +133,35 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     // Cycles a subtask through TODO -> DONE (tick) -> SKIPPED (hyphen) -> TODO and auto-completes parent group
     fun cycleSubtaskState(taskId: Long, subtaskIndex: Int) {
         viewModelScope.launch {
-            val task = taskDao.getTaskById(taskId) ?: return@launch
-            val currentList = task.subtasks.toMutableList()
-            if (subtaskIndex !in currentList.indices) return@launch
+            taskMutationMutex.withLock {
+                val task = taskDao.getTaskById(taskId) ?: return@withLock
+                val currentList = task.subtasks.toMutableList()
+                if (subtaskIndex !in currentList.indices) return@withLock
 
-            val target = currentList[subtaskIndex]
-            currentList[subtaskIndex] = target.copy(state = target.state.nextState())
-            val allResolved = Subtask.areAllResolved(currentList)
-            val serialized = Subtask.serializeList(currentList)
+                val target = currentList[subtaskIndex]
+                currentList[subtaskIndex] = target.copy(state = target.state.nextState())
+                val allResolved = Subtask.areAllResolved(currentList)
+                val serialized = Subtask.serializeList(currentList)
 
-            if (allResolved) {
-                ReminderNotificationHelper.cancelNotification(appContext, task.id)
-                LocationReminderManager.cancelLocationReminders(appContext, task.id)
-                val updated = if (task.recurrence != Recurrence.NONE) {
-                    TaskRecurrenceHelper.applyCompletionToggle(
-                        task.copy(subtasksSerialized = serialized, isDone = false)
-                    )
+                if (allResolved) {
+                    ReminderNotificationHelper.cancelNotification(appContext, task.id)
+                    LocationReminderManager.cancelLocationReminders(appContext, task.id)
+                    val updated = if (task.recurrence != Recurrence.NONE) {
+                        TaskRecurrenceHelper.applyCompletionToggle(
+                            task.copy(subtasksSerialized = serialized, isDone = false)
+                        )
+                    } else {
+                        task.copy(subtasksSerialized = serialized, isDone = true)
+                    }
+                    taskDao.update(updated)
+                    syncReminderForTask(updated, isExplicitSave = false)
                 } else {
-                    task.copy(subtasksSerialized = serialized, isDone = true)
+                    val updated = task.copy(subtasksSerialized = serialized, isDone = false)
+                    taskDao.update(updated)
+                    syncReminderForTask(updated, isExplicitSave = false)
                 }
-                taskDao.update(updated)
-                syncReminderForTask(updated, isExplicitSave = false)
-            } else {
-                val updated = task.copy(subtasksSerialized = serialized, isDone = false)
-                taskDao.update(updated)
-                syncReminderForTask(updated, isExplicitSave = false)
+                stopLocationTrackingIfIdle()
             }
-            stopLocationTrackingIfIdle()
         }
     }
 
@@ -163,69 +170,81 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         val cleanTitle = rawSubtaskTitle.trim()
         if (cleanTitle.isEmpty()) return
         viewModelScope.launch {
-            val task = taskDao.getTaskById(taskId) ?: return@launch
-            val updatedList = task.subtasks + Subtask(title = cleanTitle, state = SubtaskState.TODO)
-            val updated = task.copy(
-                subtasksSerialized = Subtask.serializeList(updatedList),
-                isDone = false
-            )
-            taskDao.update(updated)
-            syncReminderForTask(updated, isExplicitSave = false)
-            stopLocationTrackingIfIdle()
+            taskMutationMutex.withLock {
+                val task = taskDao.getTaskById(taskId) ?: return@withLock
+                val updatedList = task.subtasks + Subtask(title = cleanTitle, state = SubtaskState.TODO)
+                val updated = task.copy(
+                    subtasksSerialized = Subtask.serializeList(updatedList),
+                    isDone = false
+                )
+                taskDao.update(updated)
+                syncReminderForTask(updated, isExplicitSave = false)
+                stopLocationTrackingIfIdle()
+            }
         }
     }
 
     // Removes a subtask from a grouped task and recalculates whether the remaining items are all resolved
     fun removeSubtaskFromGroup(taskId: Long, subtaskIndex: Int) {
         viewModelScope.launch {
-            val task = taskDao.getTaskById(taskId) ?: return@launch
-            val currentList = task.subtasks.toMutableList()
-            if (subtaskIndex !in currentList.indices) return@launch
-            currentList.removeAt(subtaskIndex)
-            val allResolved = if (currentList.isNotEmpty()) {
-                Subtask.areAllResolved(currentList)
-            } else {
-                task.isDone
+            taskMutationMutex.withLock {
+                val task = taskDao.getTaskById(taskId) ?: return@withLock
+                val currentList = task.subtasks.toMutableList()
+                if (subtaskIndex !in currentList.indices) return@withLock
+                currentList.removeAt(subtaskIndex)
+                val allResolved = if (currentList.isNotEmpty()) {
+                    Subtask.areAllResolved(currentList)
+                } else {
+                    task.isDone
+                }
+                val updated = task.copy(
+                    subtasksSerialized = Subtask.serializeList(currentList),
+                    isDone = allResolved
+                )
+                taskDao.update(updated)
+                syncReminderForTask(updated, isExplicitSave = false)
+                stopLocationTrackingIfIdle()
             }
-            val updated = task.copy(
-                subtasksSerialized = Subtask.serializeList(currentList),
-                isDone = allResolved
-            )
-            taskDao.update(updated)
-            syncReminderForTask(updated, isExplicitSave = false)
-            stopLocationTrackingIfIdle()
         }
     }
 
-    fun toggleTaskDone(task: Task) {
+    // Re-reads the latest Task row by ID before toggling so stale adapter snapshots never overwrite edits
+    fun toggleTaskDone(taskId: Long) {
         viewModelScope.launch {
-            ReminderNotificationHelper.cancelNotification(appContext, task.id)
-            LocationReminderManager.cancelLocationReminders(appContext, task.id)
-            val updated = TaskRecurrenceHelper.applyCompletionToggle(task)
-            taskDao.update(updated)
-            syncReminderForTask(updated, isExplicitSave = false)
-            stopLocationTrackingIfIdle()
+            taskMutationMutex.withLock {
+                val freshTask = taskDao.getTaskById(taskId) ?: return@withLock
+                ReminderNotificationHelper.cancelNotification(appContext, freshTask.id)
+                LocationReminderManager.cancelLocationReminders(appContext, freshTask.id)
+                val updated = TaskRecurrenceHelper.applyCompletionToggle(freshTask)
+                taskDao.update(updated)
+                syncReminderForTask(updated, isExplicitSave = false)
+                stopLocationTrackingIfIdle()
+            }
         }
     }
 
     fun deleteTask(task: Task) {
         viewModelScope.launch {
-            ReminderWorker.cancel(appContext, task.id)
-            LocationReminderManager.cancelLocationReminders(appContext, task.id)
-            taskDao.delete(task)
-            stopLocationTrackingIfIdle()
+            taskMutationMutex.withLock {
+                ReminderWorker.cancel(appContext, task.id)
+                LocationReminderManager.cancelLocationReminders(appContext, task.id)
+                taskDao.delete(task)
+                stopLocationTrackingIfIdle()
+            }
         }
     }
 
     fun clearCompletedTasks() {
         viewModelScope.launch {
-            val completed = taskDao.getAllOnce().filter { it.isDone }
-            for (task in completed) {
-                ReminderWorker.cancel(appContext, task.id)
-                LocationReminderManager.cancelLocationReminders(appContext, task.id)
+            taskMutationMutex.withLock {
+                val completed = taskDao.getAllOnce().filter { it.isDone }
+                for (task in completed) {
+                    ReminderWorker.cancel(appContext, task.id)
+                    LocationReminderManager.cancelLocationReminders(appContext, task.id)
+                }
+                taskDao.deleteCompletedTasks()
+                stopLocationTrackingIfIdle()
             }
-            taskDao.deleteCompletedTasks()
-            stopLocationTrackingIfIdle()
         }
     }
 

@@ -26,6 +26,7 @@ class TaskListFragment : Fragment() {
 
     private val viewModel: TaskViewModel by activityViewModels()
     private var requestedNotificationPermissionThisSession: Boolean = false
+    private var taskAdapter: TaskAdapter? = null
 
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
@@ -47,7 +48,7 @@ class TaskListFragment : Fragment() {
         requestNotificationPermissionIfNeeded()
 
         val adapter = TaskAdapter(
-            onToggleDone = { task -> viewModel.toggleTaskDone(task) },
+            onToggleDone = { task -> viewModel.toggleTaskDone(task.id) },
             onItemClick = { task ->
                 if (task.subtasks.isNotEmpty()) {
                     val action = TaskListFragmentDirections
@@ -61,6 +62,7 @@ class TaskListFragment : Fragment() {
             },
             onDeleteClick = { task -> viewModel.deleteTask(task) }
         )
+        taskAdapter = adapter
 
         binding.taskRecyclerView.layoutManager = LinearLayoutManager(requireContext())
         binding.taskRecyclerView.addItemDecoration(
@@ -119,8 +121,15 @@ class TaskListFragment : Fragment() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Refresh formatted time-block labels in case the user edited them in Settings
+        taskAdapter?.notifyDataSetChanged()
+    }
+
     override fun onDestroyView() {
         super.onDestroyView()
+        taskAdapter = null
         _binding = null
     }
 }

@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.doyouremember.data.CalendarTaskFilter
 import com.example.doyouremember.data.Task
+import com.example.doyouremember.data.TimeRangePreferences
 import com.example.doyouremember.databinding.FragmentCalendarBinding
 import java.text.DateFormat
 import java.util.Calendar
@@ -114,11 +115,19 @@ class CalendarFragment : Fragment() {
         binding.selectedDateHeaderText.text =
             DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(dayMillis))
 
+        val prefs = TimeRangePreferences(requireContext())
         val matching = CalendarTaskFilter.tasksForDate(
             tasks = latestTasks,
             year = selectedYear,
             month = selectedMonth,
-            dayOfMonth = selectedDay
+            dayOfMonth = selectedDay,
+            resolveTriggerMillis = { task ->
+                prefs.computeTriggerAtMillis(
+                    dueAtMillis = task.dueAtMillis,
+                    timeRange = task.timeRange,
+                    createdAtMillis = task.createdAtMillis
+                )
+            }
         )
         adapter.submitList(matching)
         binding.calendarEmptyText.visibility = if (matching.isEmpty()) View.VISIBLE else View.GONE

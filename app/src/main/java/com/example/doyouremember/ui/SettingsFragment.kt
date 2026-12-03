@@ -5,7 +5,9 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.fragment.app.Fragment
+import com.example.doyouremember.R
 import com.example.doyouremember.data.TimeRange
 import com.example.doyouremember.data.TimeRangePreferences
 import com.example.doyouremember.databinding.FragmentSettingsBinding
@@ -65,6 +67,20 @@ class SettingsFragment : Fragment() {
             requireContext(),
             { _, hourOfDay, minute ->
                 val updatedMinutes = hourOfDay * 60 + minute
+                val otherMinutes = if (isStart) {
+                    preferences.getEndMinutes(range)
+                } else {
+                    preferences.getStartMinutes(range)
+                }
+                // Reject zero-length blocks where start and end are identical
+                if (updatedMinutes == otherMinutes) {
+                    Toast.makeText(
+                        requireContext(),
+                        R.string.error_time_block_same_start_end,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    return@TimePickerDialog
+                }
                 if (isStart) {
                     preferences.setStartMinutes(range, updatedMinutes)
                 } else {

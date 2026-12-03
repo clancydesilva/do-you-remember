@@ -98,6 +98,7 @@
     <string name="action_change_start_time">Start</string>
     <string name="action_change_end_time">End</string>
     <string name="action_reset_defaults">Reset</string>
+    <string name="error_time_block_same_start_end">Start and end times must be different</string>
     <string name="about_heading">Do You Remember</string>
     <string name="about_body">A fast checklist with optional time blocks, calendar scheduling, grouped checklists, recurring resets, persistent notifications, and location proximity alerts.</string>
 </resources>

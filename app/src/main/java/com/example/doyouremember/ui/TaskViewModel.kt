@@ -80,16 +80,12 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
             if (existingId > 0L) {
                 val existing = taskDao.getTaskById(existingId)
                 if (existing != null) {
-                    val updatedCreatedAt = if (existing.timeRange != timeRange) {
-                        now
-                    } else {
-                        existing.createdAtMillis
-                    }
                     val computedDone = if (parsedSubtasks.isNotEmpty()) {
                         Subtask.areAllResolved(parsedSubtasks)
                     } else {
                         existing.isDone
                     }
+                    // Preserve original createdAtMillis so editing time blocks does not corrupt list sort order
                     val updated = existing.copy(
                         title = cleanTitle,
                         isDone = computedDone,
@@ -101,8 +97,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                         locationPinsSerialized = locationPinsSerialized,
                         locationRadiusMeters = locationRadiusMeters,
                         alertModeName = alertMode.name,
-                        subtasksSerialized = subtasksSerialized,
-                        createdAtMillis = updatedCreatedAt
+                        subtasksSerialized = subtasksSerialized
                     )
                     taskDao.update(updated)
                     syncReminderForTask(updated, isExplicitSave = true)

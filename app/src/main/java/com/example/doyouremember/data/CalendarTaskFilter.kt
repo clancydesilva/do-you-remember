@@ -10,14 +10,15 @@ object CalendarTaskFilter {
         tasks: List<Task>,
         year: Int,
         month: Int,
-        dayOfMonth: Int
+        dayOfMonth: Int,
+        resolveTriggerMillis: ((Task) -> Long?)? = null
     ): List<Task> {
         val dayStart = startOfDayMillis(year, month, dayOfMonth)
         val dayEnd = endOfDayMillis(year, month, dayOfMonth)
         val selectedDayOfWeek = dayOfWeek(dayStart)
 
         return tasks.filter { task ->
-            matchesSelectedDay(task, dayStart, dayEnd, selectedDayOfWeek)
+            matchesSelectedDay(task, dayStart, dayEnd, selectedDayOfWeek, resolveTriggerMillis)
         }
     }
 
@@ -25,7 +26,8 @@ object CalendarTaskFilter {
         task: Task,
         dayStart: Long,
         dayEnd: Long,
-        selectedDayOfWeek: Int
+        selectedDayOfWeek: Int,
+        resolveTriggerMillis: ((Task) -> Long?)?
     ): Boolean {
         val due = task.dueAtMillis
 
@@ -34,9 +36,12 @@ object CalendarTaskFilter {
             return true
         }
 
-        // 2. Undated time-block task created for that day
-        if (due == null && task.timeRange != TimeRange.NONE && task.createdAtMillis in dayStart..dayEnd) {
-            return true
+        // 2. Undated time-block task: match its effective scheduled trigger day when available
+        if (due == null && task.timeRange != TimeRange.NONE) {
+            val effectiveDayMillis = resolveTriggerMillis?.invoke(task) ?: task.createdAtMillis
+            if (effectiveDayMillis in dayStart..dayEnd) {
+                return true
+            }
         }
 
         // 3. Repeating DAILY or WEEKLY tasks on or after their initial start date

@@ -39,17 +39,26 @@ object TaskRecurrenceHelper {
             )
         }
 
-        // Advance recurring task from its current due time (or from now if none/past)
-        val baseMillis = task.dueAtMillis?.takeIf { it > nowMillis } ?: nowMillis
         val intervalMillis = when (task.recurrence) {
             Recurrence.DAILY -> MILLIS_PER_DAY
             Recurrence.WEEKLY -> MILLIS_PER_WEEK
             Recurrence.NONE -> 0L
         }
 
+        // Preserve original time-of-day by stepping whole intervals forward until past nowMillis
+        val nextDueMillis = if (task.dueAtMillis != null && intervalMillis > 0L) {
+            var candidate = task.dueAtMillis + intervalMillis
+            while (candidate <= nowMillis) {
+                candidate += intervalMillis
+            }
+            candidate
+        } else {
+            nowMillis + intervalMillis
+        }
+
         return task.copy(
             isDone = false,
-            dueAtMillis = baseMillis + intervalMillis,
+            dueAtMillis = nextDueMillis,
             subtasksSerialized = resetSubtasksSerialized
         )
     }
